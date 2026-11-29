@@ -12,6 +12,7 @@
     "stripe:local": "node scripts/stripe-local.mjs"
   },
   "dependencies": {
+    "@photostructure/tz-lookup": "^11.8.0",
     "@radix-ui/react-select": "^2.4.1",
     "@react-three/drei": "^10.7.8",
     "@react-three/fiber": "^9.7.0",

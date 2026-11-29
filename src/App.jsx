@@ -27,6 +27,7 @@ const EditProduct = lazy(() => import("./pages/EditProduct"));
 const MyYardSales = lazy(() => import("./pages/MyYardSales"));
 const EditYardSale = lazy(() => import("./pages/EditYardSale"));
 const SavedItems = lazy(() => import("./pages/SavedItems"));
+const MySavedSearches = lazy(() => import("./pages/MySavedSearches"));
 const AccountSettings = lazy(() => import("./pages/AccountSettings"));
 const HelpSupport = lazy(() => import("./pages/HelpSupport"));
 const ProductDetail = lazy(() => import("./pages/ProductDetail"));
@@ -121,6 +122,7 @@ function App() {
         <Route path="/my-yard-sales" element={<ProtectedRoute><MyYardSales /></ProtectedRoute>} />
         <Route path="/yard-sales/:id/edit" element={<ProtectedRoute><EditYardSale /></ProtectedRoute>} />
         <Route path="/saved" element={<ProtectedRoute><SavedItems /></ProtectedRoute>} />
+        <Route path="/saved-searches" element={<ProtectedRoute><MySavedSearches /></ProtectedRoute>} />
         <Route path="/settings" element={<ProtectedRoute><AccountSettings /></ProtectedRoute>} />
         <Route path="/help" element={<HelpSupport />} />
         <Route path="*" element={<NotFound />} />

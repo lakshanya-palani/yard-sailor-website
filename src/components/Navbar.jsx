@@ -1,3 +1,4 @@
+import NotificationBell from "./NotificationBell";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, LogOut, Menu, ShoppingCart, UserRound, X } from "lucide-react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
@@ -215,6 +216,8 @@ function Navbar() {
               <span>Sign in</span>
             </Link>
           )}
+
+          {user && <NotificationBell userId={user.id} />}
 
           <button
             className="cart-button"

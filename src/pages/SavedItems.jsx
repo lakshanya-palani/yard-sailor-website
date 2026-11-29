@@ -1,3 +1,4 @@
+import SavedTabs from "../components/SavedTabs";
 import { useAsync } from "../hooks/useAsync";
 import { useEffect } from "react";
 import { supabase } from "../lib/supabase";
@@ -51,7 +52,12 @@ function SavedItemsForUser() {
 
   return (
     <PageShell>
-      <PageHeader title="Saved Items" subtitle="Your finds, kept in one place. Saving an item does not reserve it." />
+      <PageHeader
+        title="Saved"
+        subtitle="Your favorite items and yard sale searches, all in one place."
+      />
+
+      <SavedTabs />
       {actionError && <FormAlert>{actionError}</FormAlert>}
       {loading || idsLoading ? (
         <ListingSkeletonGroup count={6} label="Loading saved items…" />

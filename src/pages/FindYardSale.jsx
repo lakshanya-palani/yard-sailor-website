@@ -1,3 +1,4 @@
+import SaveYardSaleSearch from "../components/SaveYardSaleSearch";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { MapPinned } from "lucide-react";
@@ -55,6 +56,7 @@ const VIEWS = [
 function FindYardSale() {
   const routeLocation = useLocation();
   const requestedLocation = routeLocation.state?.requestedLocation;
+  const savedSearch = routeLocation.state?.savedSearch;
   const [searchParams] = useSearchParams();
   const initialSearch = searchParams.get("q") || "";
   const mapSectionRef = useRef(null);
@@ -77,6 +79,26 @@ function FindYardSale() {
   const [searching, setSearching] = useState(false);
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState("");
+  const [appliedSavedSearch, setAppliedSavedSearch] = useState(null);
+
+  if (savedSearch && savedSearch !== appliedSavedSearch) {
+    setAppliedSavedSearch(savedSearch);
+    const savedOrigin = {
+      latitude: savedSearch.latitude,
+      longitude: savedSearch.longitude,
+    };
+    if (hasValidCoordinates(savedOrigin.latitude, savedOrigin.longitude)) {
+      setOrigin(savedOrigin);
+      setMapCenter(savedOrigin);
+      setLocationLabel(savedSearch.location_label);
+      setQuery(savedSearch.location_label);
+    }
+    setFilter(savedSearch.date_filter);
+    setDistanceFilter(savedSearch.distance_filter);
+    setSort(savedSearch.sort_by);
+    setCustomDate(savedSearch.custom_date || "");
+    setSelectedSaleId(null);
+  }
 
   // A location handed over by the homepage ("Use my location") is applied once per
   // navigation state object, during render rather than in an effect.
@@ -125,7 +147,9 @@ function FindYardSale() {
 
   // Read at effect time (latest render), so a retry still skips auto-locating when the
   // visitor arrived with a search or a location.
-  const shouldAutoLocate = useEffectEvent(() => !initialSearch && !requestedLocation);
+  const shouldAutoLocate = useEffectEvent(
+    () => !initialSearch && !requestedLocation && !savedSearch
+  );
 
   useEffect(() => {
     async function loadSales() {
@@ -367,9 +391,34 @@ function FindYardSale() {
         </div>
 
         <div className="yard-sale-summary">
-          <p role="status">{loading ? "Loading yard sales…" : `${displayedSales.length} ${displayedSales.length === 1 ? "yard sale" : "yard sales"}`} {locationLabel && `near ${locationLabel}`}</p>
-          <SegmentedControl className="yard-sale-view-toggle" size="sm" label="Results view" options={VIEWS} value={view} onChange={setView} />
+          <p role="status">
+            {loading
+              ? "Loading yard sales…"
+              : `${displayedSales.length} ${displayedSales.length === 1 ? "yard sale" : "yard sales"}`}
+            {locationLabel && ` near ${locationLabel}`}
+          </p>
+
+          <div className="yard-sale-summary-actions">
+            <SegmentedControl
+              className="yard-sale-view-toggle"
+              size="sm"
+              label="Results view"
+              options={VIEWS}
+              value={view}
+              onChange={setView}
+            />
+
+            <SaveYardSaleSearch
+              origin={origin}
+              locationLabel={locationLabel}
+              dateFilter={filter}
+              distanceFilter={distanceFilter}
+              sort={origin ? sort : "soonest"}
+              customDate={customDate}
+            />
+          </div>
         </div>
+
 
         <p className={`yard-sale-map-hint is-${view}`}>Choose a numbered pin or select “Show on map” to explore a sale. The list includes all matching sales, even outside the current map view.</p>
 
