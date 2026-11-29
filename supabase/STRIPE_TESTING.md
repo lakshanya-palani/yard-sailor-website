@@ -4,8 +4,11 @@
 
 Hosted Checkout, server-owned order snapshots, one-of-a-kind reservations,
 verified/idempotent webhook handling, cancellation/reconciliation, and `/orders`
-are implemented locally. No account credentials were read or used. No real Stripe
-test payment or deployed webhook has been exercised yet. Do not enable live mode.
+are implemented. On November 29, 2026, a $25.50 synthetic cart checkout completed
+in the Yard Sailor sandbox and a separate $14.00 checkout expired after buyer
+cancellation. The Stripe CLI forwarded both signed events with HTTP 200. The
+local database recorded one event per order, marked the chair sold, removed it
+from the buyer's cart, and released the lamp's reservation.
 
 This is a platform-account TEST charge foundation, not a seller payout system.
 No Connect integration exists. No real purchase, delivery, or payout is promised.
@@ -14,7 +17,67 @@ A test payment marks `checkout_inventory` sold, removes those test items from ca
 and prevents editing/deleting the reserved/sold listing. It does not rewrite a
 product's fields, move real money, or start fulfillment. Do not test real inventory.
 
-## 1. Review and apply migrations
+## Run locally with the Yard Sailor Stripe sandbox
+
+Start Docker and run this from the Stripe worktree:
+
+```sh
+npm ci
+npm run stripe:local -- prepare
+```
+
+Preparation starts a separate local Supabase stack with synthetic listings and
+prints the local buyer and seller sign-in details. It uses ports 55481 for the
+API and 55482 for Postgres. The commands use pinned Supabase CLI 3.2.0 and Stripe
+CLI 1.55.15 packages through `npx`.
+
+In the **Yard Sailor sandbox** in Stripe, copy the existing test secret key
+(`sk_test_…`). Run the following in a private terminal. Paste the key only at the
+hidden prompt. The command prints the private file's path for the next step.
+
+```bash
+bash <<'STRIPE_LOCAL'
+set -e
+umask 077
+key_file=$(mktemp /tmp/yard-sailor-stripe-key.XXXXXXXX)
+read -r -s -p 'Yard Sailor sandbox test key: ' stripe_key </dev/tty
+printf '\n' >/dev/tty
+printf '%s\n' "$stripe_key" >"$key_file"
+unset stripe_key
+printf '%s\n' "$key_file"
+STRIPE_LOCAL
+```
+
+Run `npm run stripe:local -- connect /absolute/private/keyfile` with the printed
+path. Remove the private key file when the local check is finished.
+
+The runner verifies that the key belongs to the Yard Sailor sandbox, starts the
+local functions and frontend, and forwards Stripe events through the CLI. The
+listener's signing secret stays on the server. The local flow needs no Dashboard
+webhook destination. Keep credentials out of chat, frontend configuration,
+screenshots, and Git. See [Stripe CLI webhook forwarding](https://docs.stripe.com/cli/listen).
+
+1. Open [the local marketplace](http://localhost:5175) and sign in with the
+   synthetic buyer from preparation. Use **Buy Now** on a seeded listing or
+   **Continue to test checkout** from Cart.
+2. Confirm the listing and total on the Stripe test checkout page. Complete it
+   with Stripe's `4242 4242 4242 4242` test card, a future date, any three-digit
+   CVC, and synthetic contact details. [Stripe test cards](https://docs.stripe.com/testing#cards)
+3. Confirm the sandbox payment succeeded and the runner reports HTTP 200 for
+   `checkout.session.completed`. In the local database, confirm a corresponding
+   `checkout_webhook_events` entry, a paid order, and sold inventory for that
+   order. Reload Orders and confirm **Test payment confirmed**. The Orders page
+   can also reconcile payments, so its status alone does not verify the webhook.
+4. For cancellation, use a different synthetic listing. Open a checkout,
+   return to Orders, and select **Cancel checkout**. Verify the order expires
+   and the listing is available again.
+
+Press Ctrl+C to stop the frontend and webhook listener. Run
+`npm run stripe:local -- stop` to stop the isolated local Supabase stack.
+
+## Hosted sandbox setup
+
+### 1. Review and apply migrations
 
 Inspect your Supabase test project's migration history/schema first. Apply missing
 migrations in order, once only:
@@ -38,7 +101,7 @@ tables with those names cause the migration to fail/roll back; reconcile them fi
 A reserved/sold product cannot be edited/deleted until the test order is resolved.
 No blanket test-data deletion/reset command is included.
 
-## 2. Configure credentials privately
+### 2. Configure credentials privately
 
 Select the intended **Stripe sandbox / Test mode** before obtaining any values.
 Keep the API key and webhook destination in the SAME Stripe account/sandbox.
@@ -72,7 +135,7 @@ Do not run `echo` with keys, pass keys as command-line arguments, or commit this
 file. Keep it in a secure local location or remove it after storing the values.
 The checked-in `stripe.env.example` contains placeholders only.
 
-## 3. Create the endpoint-specific webhook destination
+### 3. Create the endpoint-specific webhook destination
 
 In the same Stripe test/sandbox Dashboard, open Workbench → Webhooks → Add
 destination. Choose events on **your account**, not connected accounts.
@@ -90,12 +153,13 @@ Subscribe to these snapshot events:
 
 Use API version **2025-08-27.basil**, matching pinned Stripe Node SDK 18.5.0.
 Reveal this destination's signing secret and store it as STRIPE_WEBHOOK_SECRET.
-Live events are rejected even if signed. Only cards are enabled; delayed bank
-payment methods, async settlement, subscriptions, refunds and disputes are not
-implemented in this test foundation. Do not enable them in the session code
-without extending the event/state model and tests.
+Live events are rejected even if signed. Session creation requests `card`, and
+the sandbox payment test used a Visa test card. Stripe can also show wallet and
+Link options in hosted Checkout. Those options require separate verification.
+Delayed settlement, subscriptions, refunds, and disputes require additional
+event handling and order states.
 
-## 4. Deploy the functions and frontend
+### 4. Deploy the functions and frontend
 
 Install/authenticate the Supabase CLI privately, then from this repository:
 
@@ -114,7 +178,7 @@ Ensure your frontend hosting routes `/orders` and `/checkout` to the SPA.
 Deploy the updated frontend using the existing hosting workflow. The separate
 secure-image-upload function/setup from HARDENING.md is still needed for uploads.
 
-## 5. Run an actual test payment
+### 5. Run an actual test payment
 
 1. Use synthetic listings owned by test seller A; sign in as test buyer B.
    Use exact USD prices of at least $0.50 with at most two decimal places.
@@ -151,26 +215,6 @@ secure-image-upload function/setup from HARDENING.md is still needed for uploads
 Only after these account-backed steps pass can the test checkout/webhook flow be
 reported as working. Record test order/event IDs and outcomes, not secrets or card
 information, when reporting results.
-
-## Optional local webhook testing with Stripe CLI
-
-Use `stripe login` to authenticate interactively (no key argument). For a locally
-running Supabase stack with the same test schema and synthetic fixtures:
-
-```sh
-stripe login
-stripe listen --events checkout.session.completed,checkout.session.expired --forward-to http://127.0.0.1:54321/functions/v1/stripe-webhook
-supabase functions serve --env-file /absolute/private/path/yard-sailor-stripe-local.env
-```
-
-The listener supplies its own `whsec_…` secret: set it in the private LOCAL env file
-as STRIPE_WEBHOOK_SECRET. It differs from the Dashboard destination secret; do not
-replace the deployed destination's secret with it. Do not share listener startup
-output because it contains the signing secret. Local config keeps the webhook
-JWT exception without disabling auth globally. The frontend must target the local
-Supabase stack for this test. The CLI's generic `stripe trigger` fixture has no
-Yard Sailor order metadata and is intentionally ignored; complete a checkout from
-the application to test the full association.
 
 ## Security model and recovery
 
