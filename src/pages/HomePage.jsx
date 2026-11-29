@@ -1,13 +1,13 @@
-
-import { useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Products from "../components/Products";
-import SaleMap from "../components/SaleMap";
 import NearbyYardSales from "../components/NearbyYardSales";
 import ScrollScene from "../components/ScrollScene";
 import { LocationSearch } from "../components/listing/LocationSearch";
 import { requestUserLocation } from "../utils/location";
 import "./HomePage.css";
+
+const SaleMap = lazy(() => import("../components/SaleMap"));
 
 function HomePage() {
   const navigate = useNavigate();
@@ -102,11 +102,18 @@ function HomePage() {
               label="Search yard sales by location"
               searchLabel="Find Yard Sales"
             />
-            
           </div>
-
           <div className="home-finder-map">
-            <SaleMap className="homepage-sale-map" />
+            <Suspense
+              fallback={
+                <div
+                  className="sale-map homepage-sale-map"
+                  aria-label="Loading yard sale map"
+                />
+              }
+            >
+              <SaleMap className="homepage-sale-map" />
+            </Suspense>
           </div>
         </section>
 

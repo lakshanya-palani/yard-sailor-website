@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import { supabase } from "../lib/supabase";
-import Login from "../pages/Login";
 
 function ProtectedRoute({ children, requireProfile = false }) {
   const { user, loading: authLoading, error: authError } = useAuth();
@@ -84,7 +83,14 @@ function ProtectedRoute({ children, requireProfile = false }) {
   if (authError) return <main className="protected-loading"><p role="alert">Unable to restore your session. Please refresh and try again.</p></main>;
 
   if (!user) {
-    return <><Login requestedPath={`${location.pathname}${location.search}${location.hash}`} /><Navigate to={`/login?redirect=${encodeURIComponent(`${location.pathname}${location.search}${location.hash}`)}`} replace /></>;
+    const requestedPath = `${location.pathname}${location.search}${location.hash}`;
+
+    return (
+      <Navigate
+        to={`/login?redirect=${encodeURIComponent(requestedPath)}`}
+        replace
+      />
+    );
   }
 
   if (requireProfile && (loading || checkedUser !== user.id)) {

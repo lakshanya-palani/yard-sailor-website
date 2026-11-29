@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 
+
 export const PRODUCT_CATEGORIES = [
-  "furniture", "clothing", "electronics", "collectibles", "home & kitchen", "sports & outdoors", "books & media", "other",
+  "furniture", "home-decor", "kitchen-dining", "electronics", "tools-hardware", "lawn-garden", "clothing-shoes", "kids-baby", "toys-games", "sports-outdoors", "books-media", "collectibles-antiques", "jewelry-accessories", "automotive", "pet-supplies", "crafts-hobbies", "free-stuff", "other",
 ];
+
 
 export function validateProduct(form) {
   const title = (form.title || "").trim(), description = (form.description || "").trim();

@@ -157,7 +157,7 @@ function Navbar() {
       {navOpen && <div className="navbar-backdrop" aria-hidden="true" />}
       <header className={`navbar${navOpen ? " is-nav-open" : ""}`} role={navOpen ? "dialog" : undefined} aria-modal={navOpen || undefined} aria-label={navOpen ? "Main menu" : undefined}>
         <Link to="/" className="navbar-logo" aria-label="Yard Sailor home" onClick={closeNav}>
-          <img src="/images/logo_bubble_green.png" alt="" />
+          <img src="/images/logo_bubble_green.webp" alt="" />
         </Link>
 
         <SearchBar className="navbar-search" onFocus={closeNav} />
