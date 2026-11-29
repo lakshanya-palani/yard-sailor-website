@@ -1,22 +1,21 @@
 import { lazy, Suspense } from "react";
 import { SavedProvider } from "./context/SavedContext";
-import AuthCallback from "./pages/AuthCallback";
+const AuthCallback = lazy(() => import("./pages/AuthCallback"));
 const Orders = lazy(() => import("./pages/Orders"));
 const Accessibility = lazy(() => import("./pages/Accessibility"));
 import RouteAccessibility from "./components/RouteAccessibility";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-
 import { CartProvider } from "./context/CartContext";
 import { ToastProvider } from "./components/ui/Toast";
 import { ConfirmProvider } from "./components/ui/ConfirmDialog";
 const Cart = lazy(() => import("./pages/Cart"));
 const Messages = lazy(() => import("./pages/Messages"));
 const SaleDetail = lazy(() => import("./pages/SaleDetail"));
-import Login from "./pages/Login";
+const Login = lazy(() => import("./pages/Login"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Contact = lazy(() => import("./pages/Contact"));
 const PostSale = lazy(() => import("./pages/PostSale"));
-import Register from "./pages/Register";
+const Register = lazy(() => import("./pages/Register"));
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -33,11 +32,11 @@ const HelpSupport = lazy(() => import("./pages/HelpSupport"));
 const ProductDetail = lazy(() => import("./pages/ProductDetail"));
 const PostYardSale = lazy(() => import("./pages/PostYardSale"));
 const FindYardSale = lazy(() => import("./pages/FindYardSale"));
-import Shop from "./pages/Shop";
+const Shop = lazy(() => import("./pages/Shop"));
 import HomePage from "./pages/HomePage";
 import { PAYMENTS_ENABLED } from "./lib/features";
-import PaymentsUnavailable from "./pages/PaymentsUnavailable";
-import NotFound from "./pages/NotFound";
+const PaymentsUnavailable = lazy(() => import("./pages/PaymentsUnavailable"));
+const NotFound = lazy(() => import("./pages/NotFound"));
 const About = lazy(() => import("./pages/About"));
 
 function App() {

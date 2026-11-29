@@ -1,8 +1,7 @@
 import { fetchProfilesByIds } from "../lib/profiles";
 import { formatPrice } from "../lib/format";
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ArrowRight, MapPin, Store } from 'lucide-react';
-import SailingHero from '../components/SailingHero';
 import { CardGrid } from '../components/layout/CardGrid';
 import { SectionHeader } from '../components/layout/SectionHeader';
 import { ListingSkeleton, ListingSkeletonGroup } from '../components/listing/ListingSkeleton';
@@ -14,6 +13,48 @@ import { supabase } from '../lib/supabase';
 import { getSaleStatus } from '../utils/saleTime';
 import useSaleClock from '../utils/useSaleClock';
 import './About.css';
+
+const SailingHero = lazy(() => import('../components/SailingHero'));
+
+function LazySailingHero() {
+  const containerRef = useRef(null);
+  const [shouldLoad, setShouldLoad] = useState(false);
+
+  useEffect(() => {
+    if (shouldLoad) return;
+
+    const element = containerRef.current;
+    if (!element) return;
+
+    if (!("IntersectionObserver" in window)) {
+      setShouldLoad(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setShouldLoad(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "300px" }
+    );
+
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [shouldLoad]);
+
+  return (
+    <div ref={containerRef} className="about-lazy-sailing-hero">
+      {shouldLoad && (
+        <Suspense fallback={null}>
+          <SailingHero />
+        </Suspense>
+      )}
+    </div>
+  );
+}
 
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -159,7 +200,7 @@ export default function About() {
     </FeatureRow>
 
     <section className="about-cta about-width" data-reveal aria-labelledby="about-cta-title">
-      <SailingHero/>
+      <LazySailingHero />
       <div className="about-cta-copy"><h2 id="about-cta-title">Set sail this weekend.</h2><p>Your next favorite thing is probably a few streets away.</p><div className="about-hero-actions"><Button variant="secondary" className="about-button-cream" to="/find-yard-sale" iconAfter={<ArrowRight size={18} />}>Find a yard sale</Button><Button variant="ghost" className="about-button-ghost" to="/shop">Shop items</Button></div></div>
     </section>
   </main>;

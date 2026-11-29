@@ -45,7 +45,7 @@ function Footer() {
         {/* Branding */}
         <div className="footer-brand">
           <img
-            src="/images/logo_bubble_green.png"
+            src="/images/logo_bubble_green.webp"
             alt="Yard Sailor"
           />
 
