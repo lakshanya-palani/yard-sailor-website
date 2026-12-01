@@ -1,232 +1,220 @@
-import { MapPin, BookmarkCheck, Bell } from "lucide-react"; import { useNavigate } from "react-router-dom";
-import SavedTabs from "../components/SavedTabs";
-import { useEffect, useState } from "react";
-import { supabase } from "../lib/supabase";
-import { PageShell } from "../components/layout/PageShell";
-import { PageHeader } from "../components/layout/PageHeader";
+import { MapPin } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { AccountLayout } from "../components/layout/AccountLayout";
+import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
+import { Checkbox } from "../components/ui/Checkbox";
+import { FormAlert } from "../components/ui/FormAlert";
+import { Skeleton } from "../components/ui/Skeleton";
 import { StatusMessage } from "../components/ui/StatusMessage";
+import { useAuth } from "../context/useAuth";
+import { useAsync } from "../hooks/useAsync";
+import { useConfirm } from "../hooks/useConfirm";
+import { supabase } from "../lib/supabase";
 import "./MySavedSearches.css";
 
-const DATE_LABELS = { all: "All Yard Sales", today: "Today", tomorrow: "Tomorrow", weekend: "This Weekend", week: "Next 7 Days", custom: "Custom Date", };
-const SORT_LABELS = { nearest: "Nearest", soonest: "Soonest Upcoming", farthest: "Farthest" };
+const DATE_LABELS = {
+  all: "All dates",
+  today: "Today",
+  tomorrow: "Tomorrow",
+  weekend: "This weekend",
+  week: "Next 7 days",
+  custom: "Custom date",
+};
+const SORT_LABELS = { nearest: "Nearest", soonest: "Soonest", farthest: "Farthest" };
 
-function MySavedSearches() {
-  const navigate = useNavigate();
-  function viewSearch(search) {
-    navigate("/find-yard-sale", {
-      state: {
-        savedSearch: search,
-      },
-    });
-  }
-
-  const [searches, setSearches] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [deleting, setDeleting] = useState(null);
-  const [updatingAlert, setUpdatingAlert] = useState(null);
-
-  useEffect(() => {
-    let active = true;
-
-    async function loadSearches() {
-      setLoading(true);
-      setError("");
-
-      const { data: auth, error: authError } =
-        await supabase.auth.getUser();
-
-      if (authError || !auth?.user) {
-        if (active) {
-          setError("Please sign in to view your saved searches.");
-          setLoading(false);
-        }
-        return;
-      }
-
-      const { data, error: searchError } = await supabase
-        .from("saved_searches")
-        .select("*")
-        .eq("user_id", auth.user.id)
-        .order("created_at", { ascending: false });
-
-      if (!active) return;
-
-      if (searchError) {
-        setError("Unable to load saved searches.");
-      } else {
-        setSearches(data || []);
-      }
-
-      setLoading(false);
-    }
-
-    loadSearches();
-
-    return () => { active = false; };
-  }, []);
-
-  async function deleteSearch(id) {
-    if (!window.confirm("Delete this saved search?")) return;
-
-    setDeleting(id);
-    setError("");
-
-    const { error: deleteError } = await supabase
-      .from("saved_searches")
-      .delete()
-      .eq("id", id);
-
-    if (deleteError) {
-      setError("Unable to delete your search.");
-    } else {
-      setSearches(current =>
-        current.filter(search => search.id !== id)
-      );
-    }
-
-    setDeleting(null);
-  }
-
-  async function toggleNotifications(search) {
-    if (updatingAlert) return;
-
-    const newValue = !search.alerts_enabled;
-
-    setUpdatingAlert(search.id);
-    setError("");
-
-    try {
-      const { data: { user }, error: authError } =
-        await supabase.auth.getUser();
-
-      if (authError || !user) {
-        throw new Error("Please sign in again.");
-      }
-
-      const { data, error: updateError } = await supabase
-        .from("saved_searches")
-        .update({ alerts_enabled: newValue })
-        .eq("id", search.id)
-        .eq("user_id", user.id)
-        .select("id, alerts_enabled")
-        .single();
-
-      if (updateError) throw updateError;
-
-      setSearches(current =>
-        current.map(item =>
-          item.id === search.id
-            ? { ...item, alerts_enabled: data.alerts_enabled }
-            : item
-        )
-      );
-    } catch (updateError) {
-      console.error("Unable to update notification preference:", updateError);
-      setError("Unable to update notifications. Please try again.");
-    } finally {
-      setUpdatingAlert(null);
-    }
-  }
-
+export default function MySavedSearches() {
+  const { user } = useAuth();
   return (
-    <PageShell className="my-saved-searches-page">
-      <PageHeader
-        title="Saved"
-        subtitle="Your favorite items and yard sale searches, all in one place."
-      />
-
-      <SavedTabs />
-
-      {error && <p role="alert">{error}</p>}
-
-      {loading ? (
-        <StatusMessage kind="loading" title="Loading saved searches..." />
-      ) : searches.length === 0 ? (
-        <StatusMessage title="No saved searches yet.">
-          <p>Find yard sales near you and save your favorite searches.</p>
-          <Button to="/find-yard-sale">Find Yard Sales</Button>
-        </StatusMessage>
-      ) : (
-        <div className="saved-searches-grid">
-          {searches.map(search => (
-            <article className="saved-search-card" key={search.id}>
-              <div className="saved-search-card-header">
-                <div>
-                  <h2>{search.name}</h2>
-                  <p className="saved-search-location">
-                    <MapPin size={16} />
-                    {search.location_label}
-                  </p>
-                </div>
-                <BookmarkCheck size={24} />
-              </div>
-
-              <div className="saved-search-details">
-                <span>
-                  {search.date_filter === "custom"
-                    ? `Date: ${search.custom_date}`
-                    : DATE_LABELS[search.date_filter] || "All Yard Sales"}
-                </span>
-                <span>
-                  {search.distance_filter === "all"
-                    ? "Any Distance"
-                    : `Within ${search.distance_filter} miles`}
-                </span>
-                <span>
-                  {SORT_LABELS[search.sort_by] || "Soonest Upcoming"}
-                </span>
-              </div>
-
-              <div className="saved-search-notifications">
-                <div className="saved-search-notification-label">
-                  <Bell size={20} />
-
-                  <div>
-                    <strong>Notify me about new yard sales</strong>
-                    <p>
-                      {search.alerts_enabled
-                        ? "Notifications enabled"
-                        : "Notifications disabled"}
-                    </p>
-                  </div>
-                </div>
-
-                <label className="saved-search-switch">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(search.alerts_enabled)}
-                    disabled={updatingAlert === search.id}
-                    onChange={() => toggleNotifications(search)}
-                    aria-label={`Notifications for ${search.name}`}
-                  />
-                  <span className="saved-search-switch-slider" />
-                </label>
-              </div>
-
-
-              <div className="saved-search-card-actions">
-                <Button onClick={() => viewSearch(search)}>
-                  View Search
-                </Button>
-
-                <Button
-                  variant="secondary"
-                  disabled={deleting === search.id || updatingAlert === search.id}
-                  onClick={() => deleteSearch(search.id)}
-                >
-                  {deleting === search.id ? "Deleting..." : "Delete Search"}
-                </Button>
-              </div>
-            </article>
-
-
-          ))}
-        </div>
-      )}
-    </PageShell>
+    <AccountLayout title="Saved searches">
+      {user?.id && <SavedSearchesForUser key={user.id} userId={user.id} />}
+    </AccountLayout>
   );
 }
 
-export default MySavedSearches;
+function SavedSearchesForUser({ userId }) {
+  const confirm = useConfirm();
+  const activeRef = useRef(false);
+  const mutationRef = useRef(false);
+  const [mutation, setMutation] = useState(null);
+  const [actionError, setActionError] = useState("");
+
+  const { data: searches, error, loading, reload, setData } = useAsync(async () => {
+    const { data, error } = await supabase
+      .from("saved_searches")
+      .select("id, name, location_label, date_filter, distance_filter, sort_by, custom_date, alerts_enabled")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    return data ?? [];
+  }, [userId]);
+
+  useLayoutEffect(() => {
+    activeRef.current = true;
+    return () => { activeRef.current = false; };
+  }, []);
+
+  async function deleteSearch(id) {
+    if (mutationRef.current) return;
+    const confirmed = await confirm({
+      title: "Delete this saved search?",
+      confirmLabel: "Delete",
+      tone: "danger",
+    });
+    if (!confirmed || !activeRef.current || mutationRef.current) return;
+
+    mutationRef.current = true;
+    setMutation({ id, kind: "delete" });
+    setActionError("");
+
+    try {
+      const { data, error } = await supabase
+        .from("saved_searches")
+        .delete()
+        .eq("id", id)
+        .eq("user_id", userId)
+        .select("id")
+        .maybeSingle();
+      if (error) throw error;
+      if (!activeRef.current) return;
+      if (!data) {
+        setActionError("This saved search is no longer available.");
+        void reload();
+        return;
+      }
+      setData(items => items.filter(search => search.id !== id));
+    } catch {
+      if (activeRef.current) setActionError("Unable to delete your search. Try again.");
+    } finally {
+      mutationRef.current = false;
+      if (activeRef.current) setMutation(null);
+    }
+  }
+
+  async function toggleNotifications(search, enabled) {
+    if (mutationRef.current) return;
+    mutationRef.current = true;
+    setMutation({ id: search.id, kind: "notifications" });
+    setActionError("");
+
+    try {
+      const { data, error } = await supabase
+        .from("saved_searches")
+        .update({ alerts_enabled: enabled })
+        .eq("id", search.id)
+        .eq("user_id", userId)
+        .select("id, alerts_enabled")
+        .single();
+      if (error) throw error;
+      if (!activeRef.current) return;
+      setData(items => items.map(item => (
+        item.id === data.id ? { ...item, alerts_enabled: data.alerts_enabled } : item
+      )));
+    } catch {
+      if (activeRef.current) setActionError("Unable to update notifications. Try again.");
+    } finally {
+      mutationRef.current = false;
+      if (activeRef.current) setMutation(null);
+    }
+  }
+
+  if (loading && !searches) return <SavedSearchesSkeleton />;
+  if (error && !searches) return <StatusMessage kind="error" title="Unable to load saved searches." onRetry={reload} />;
+
+  return (
+    <>
+      {actionError && <FormAlert className="saved-search-error">{actionError}</FormAlert>}
+      {error && <FormAlert className="saved-search-error" onRetry={reload}>Unable to refresh saved searches.</FormAlert>}
+      {searches.length === 0 ? (
+        <StatusMessage
+          title="No saved searches yet."
+          action={<Button to="/find-yard-sale">Find yard sales</Button>}
+        />
+      ) : (
+        <div className="saved-searches-grid" aria-busy={loading || undefined}>
+          {searches.map(search => {
+            const { id, name, location_label, date_filter, distance_filter, sort_by, custom_date, alerts_enabled } = search;
+            const updating = mutation?.id === id && mutation.kind === "notifications";
+
+            return (
+              <article className="saved-search-card" key={id}>
+                <div>
+                  <h2>{name}</h2>
+                  <p className="saved-search-location">
+                    <MapPin size={16} aria-hidden="true" />
+                    {location_label}
+                  </p>
+                </div>
+
+                <div className="saved-search-details">
+                  <Badge>{date_filter === "custom" && custom_date ? custom_date : DATE_LABELS[date_filter] || DATE_LABELS.all}</Badge>
+                  <Badge>{distance_filter === "all" ? "Any distance" : `Within ${distance_filter} miles`}</Badge>
+                  <Badge>{SORT_LABELS[sort_by] || SORT_LABELS.soonest}</Badge>
+                </div>
+
+                <Checkbox
+                  label="New yard sale notifications"
+                  aria-label={`New yard sale notifications for ${name}`}
+                  checked={Boolean(alerts_enabled)}
+                  disabled={Boolean(mutation)}
+                  aria-busy={updating || undefined}
+                  onChange={event => toggleNotifications(search, event.target.checked)}
+                />
+
+                <div className="saved-search-card-actions">
+                  <Button
+                    to="/find-yard-sale"
+                    state={{ savedSearchId: id, savedSearchUserId: userId }}
+                    aria-label={`Open search: ${name}`}
+                  >
+                    Open search
+                  </Button>
+                  <Button
+                    variant="danger"
+                    aria-label={`Delete search: ${name}`}
+                    disabled={Boolean(mutation)}
+                    loading={mutation?.id === id && mutation.kind === "delete"}
+                    onClick={() => deleteSearch(id)}
+                  >
+                    Delete
+                  </Button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
+}
+
+function SavedSearchesSkeleton() {
+  return (
+    <div role="status">
+      <span className="sr-only">Loading saved searches…</span>
+      <div className="saved-searches-grid" aria-hidden="true">
+        {Array.from({ length: 2 }, (_, index) => (
+          <div className="saved-search-card" key={index}>
+            <div className="saved-search-skeleton-heading">
+              <Skeleton width="52%" height={22} />
+              <Skeleton width="68%" height={16} />
+            </div>
+            <div className="saved-search-details">
+              <Skeleton width={66} height={26} radius="var(--radius-pill)" />
+              <Skeleton width={100} height={26} radius="var(--radius-pill)" />
+              <Skeleton width={72} height={26} radius="var(--radius-pill)" />
+            </div>
+            <div className="saved-search-skeleton-notification">
+              <Skeleton width={20} height={20} />
+              <Skeleton width={170} height={16} />
+            </div>
+            <div className="saved-search-card-actions">
+              <Skeleton width={124} height="var(--control-height)" radius="var(--radius-md)" />
+              <Skeleton width={82} height="var(--control-height)" radius="var(--radius-md)" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

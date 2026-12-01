@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import { supabase } from "../lib/supabase";
+import { PageShell } from "./layout/PageShell";
+import { PageSkeleton } from "./layout/PageSkeleton";
+import { StatusMessage } from "./ui/StatusMessage";
 
 function ProtectedRoute({ children, requireProfile = false }) {
   const { user, loading: authLoading, error: authError } = useAuth();
@@ -79,8 +82,10 @@ function ProtectedRoute({ children, requireProfile = false }) {
     };
   }, [user, location.pathname, requireProfile]);
 
-  if (authLoading) return <main className="protected-loading"><p role="status">Checking your account…</p></main>;
-  if (authError) return <main className="protected-loading"><p role="alert">Unable to restore your session. Please refresh and try again.</p></main>;
+  if (authLoading) return <PageSkeleton label="Checking your account…" />;
+  if (authError) {
+    return <PageShell><StatusMessage kind="error" titleAs="h1" title="We couldn’t restore your session" onRetry={() => window.location.reload()} /></PageShell>;
+  }
 
   if (!user) {
     const requestedPath = `${location.pathname}${location.search}${location.hash}`;
@@ -94,11 +99,11 @@ function ProtectedRoute({ children, requireProfile = false }) {
   }
 
   if (requireProfile && (loading || checkedUser !== user.id)) {
-    return <main className="protected-loading"><p role="status">Checking your account…</p></main>;
+    return <PageSkeleton label="Checking your account…" />;
   }
 
   if (requireProfile && profileCheckError) {
-    return <main><p role="alert">Unable to check your profile. Please refresh and try again.</p></main>;
+    return <PageShell><StatusMessage kind="error" titleAs="h1" title="We couldn’t check your profile" onRetry={() => window.location.reload()} /></PageShell>;
   }
 
   if (requireProfile && profileComplete === false) {

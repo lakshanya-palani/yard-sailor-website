@@ -9,6 +9,7 @@ const user = {
 };
 const writes = [];
 let reads = 0;
+let existingProfile = null;
 const client = createClient('https://profile-fixture.supabase.co', 'public-placeholder', {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   global: {
@@ -17,7 +18,7 @@ const client = createClient('https://profile-fixture.supabase.co', 'public-place
       assert.equal(url.pathname, '/rest/v1/profiles');
       if (options.method === 'GET') {
         reads++;
-        return Response.json(null);
+        return Response.json(existingProfile);
       }
       assert.equal(options.method, 'POST');
       const profile = JSON.parse(options.body);
@@ -48,3 +49,29 @@ await assert.rejects(savePublicProfile(client, user.id, { username: 'sailor_123'
 assert.equal(writes.length, 2);
 assert.equal(reads, 2);
 console.log('PASS invalid usernames, changed accounts and missing emails cannot write profiles');
+
+client.auth.getUser = async () => ({ data: { user }, error: null });
+existingProfile = { id: 'other-user' };
+let uploadCount = 0;
+const resolveAvatarUrl = async () => {
+  uploadCount++;
+  return 'https://profile-fixture.supabase.co/avatar.jpg';
+};
+await assert.rejects(savePublicProfile(client, user.id, { username: 'taken_name' }, { resolveAvatarUrl }), /already taken/);
+assert.equal(uploadCount, 0);
+assert.equal(writes.length, 2);
+
+existingProfile = null;
+await savePublicProfile(client, user.id, { username: 'sailor_123' }, { resolveAvatarUrl });
+assert.equal(uploadCount, 1);
+assert.equal(writes[2].avatar_url, 'https://profile-fixture.supabase.co/avatar.jpg');
+console.log('PASS profile validation runs before the avatar upload and saves the uploaded URL');
+
+await assert.rejects(savePublicProfile(client, user.id, { username: 'sailor_123' }, {
+  resolveAvatarUrl: async () => {
+    client.auth.getUser = async () => ({ data: { user: { ...user, id: 'different-user' } }, error: null });
+    return resolveAvatarUrl();
+  },
+}), /session changed/);
+assert.equal(writes.length, 3);
+console.log('PASS switching accounts during the avatar upload prevents the profile write');

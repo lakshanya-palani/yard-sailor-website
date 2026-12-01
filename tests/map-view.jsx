@@ -14,7 +14,7 @@ const sales = Array.from({ length: 35 }, (_, index) => ({
 }));
 supabase.from = table => {
   if (table !== 'sales') throw new Error(`Unexpected table ${table}`);
-  const query = { select: () => query, in: () => query, order: async () => ({ data: sales, error: null }) };
+  const query = { select: () => query, in: () => query, order: async () => ({ data: [...sales], error: null }) };
   return query;
 };
 Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: (_success, failure) => failure({ code: 1 }) } });
@@ -25,6 +25,11 @@ const ready = setInterval(() => {
   const buttons = document.querySelectorAll('.show-on-map');
   if (buttons.length === sales.length) {
     clearInterval(ready);
+    if (window.matchMedia('(max-width: 900px)').matches && document.querySelector('.mapboxgl-canvas')) {
+      report.textContent = 'FAIL: The compact list initialized the map before it was requested.';
+      document.title = 'Map view check FAILED';
+      return;
+    }
     report.textContent = 'READY: At mobile width, scroll down and choose Show on map for any sale.';
     document.title = 'Map view check ready';
   } else if (Date.now() - started > 5000) {
@@ -34,8 +39,11 @@ const ready = setInterval(() => {
   }
 }, 30);
 
+let checking = false;
 document.addEventListener('click', event => {
   if (!event.target.closest('.show-on-map')) return;
+  if (checking) return;
+  checking = true;
   report.textContent = 'Checking map view…';
   const deadline = Date.now() + 4000;
   const inspect = () => {
@@ -43,9 +51,27 @@ document.addEventListener('click', event => {
     const map = document.querySelector('.yard-sale-map-container');
     const canvas = map?.querySelector('canvas.mapboxgl-canvas');
     const bounds = map?.getBoundingClientRect();
-    if (layout?.classList.contains('view-map') && canvas && bounds && bounds.top >= -2 && bounds.top < window.innerHeight && bounds.width > 0 && bounds.height > 0) {
-      report.textContent = 'PASS: The visible map scrolled into the viewport after selecting a sale.';
-      document.title = 'Map view check passed';
+    const pin = map?.querySelector('.selected-yard-sale-marker');
+    const action = map?.querySelector('.yard-sale-popup__button');
+    if (layout?.classList.contains('view-map') && canvas && pin && action && bounds && bounds.top >= -2 && bounds.top < window.innerHeight && bounds.width > 0 && bounds.height > 0) {
+      action.focus();
+      sales.push({ ...sales[0], id: 'fixture-added', title: 'Recently posted sale' });
+      window.dispatchEvent(new Event('yardSailorYardSalesUpdated'));
+      const refreshDeadline = Date.now() + 4000;
+      const checkRefresh = () => {
+        if (map.querySelectorAll('.sale-map-pin').length === sales.length) {
+          const keptPopup = pin.isConnected && action.isConnected && document.activeElement === action;
+          report.textContent = keptPopup
+            ? 'PASS: Sale selection scrolled to the map and refreshing kept the open popup and keyboard focus.'
+            : 'FAIL: Updating sales recreated the selected pin or moved focus out of its popup.';
+          document.title = keptPopup ? 'Map view check passed' : 'Map view check FAILED';
+        } else if (Date.now() < refreshDeadline) requestAnimationFrame(checkRefresh);
+        else {
+          report.textContent = 'FAIL: Updating sales did not refresh the map results.';
+          document.title = 'Map view check FAILED';
+        }
+      };
+      requestAnimationFrame(checkRefresh);
     } else if (Date.now() < deadline) requestAnimationFrame(inspect);
     else if (!canvas) {
       report.textContent = 'SKIP: Map renderer was unavailable in this browser.';

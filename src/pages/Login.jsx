@@ -6,8 +6,8 @@ import { Field } from "../components/ui/Field";
 import { TextInput } from "../components/ui/TextInput";
 import { Button } from "../components/ui/Button";
 import { FormAlert } from "../components/ui/FormAlert";
-import { safeRedirect } from "../lib/redirect";
-import { useState } from "react";
+import { profileDestination, returnPath } from "../lib/authFlow";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import "./Login.css";
@@ -22,18 +22,60 @@ function Login({ requestedPath }) {
   const [feedback, setFeedback] = useState("");
   const [socialBusy, setSocialBusy] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [profileRetry, setProfileRetry] = useState(null);
+  const busy = useRef(false);
+  const mounted = useRef(false);
+  const profileRecovery = useRef(null);
 
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const destination = safeRedirect(requestedPath || searchParams.get("redirect"));
+  const destination = returnPath(requestedPath || searchParams.get("redirect"));
   const path = destination.split(/[?#]/)[0];
   const heading = path === "/post-sale" ? "Sign in to post an item" : path === "/post-yard-sale" ? "Sign in to post a yard sale" : path === "/cart" || path === "/checkout" ? "Sign in to view your cart" : path === "/messages" ? "Sign in to view messages" : path === "/saved" || destination.includes("save=1") ? "Sign in to save items" : path === "/orders" ? "Sign in to view your orders" : path === "/profile" || path === "/profile/setup" ? "Sign in to view your profile" : path === "/my-postings" ? "Sign in to manage your items" : path === "/my-yard-sales" ? "Sign in to manage your yard sales" : path === "/settings" ? "Sign in to view your settings" : "Welcome";
 
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  useLayoutEffect(() => {
+    if (profileRetry) profileRecovery.current?.querySelector("button")?.focus();
+  }, [profileRetry]);
+
+  async function finishSignIn(account) {
+    try {
+      const next = await profileDestination(supabase, account.id, account.destination);
+      if (mounted.current) navigate(next, { replace: true });
+    } catch {
+      if (mounted.current) setProfileRetry(account);
+    }
+  }
+
+  async function retryProfile() {
+    if (busy.current || !profileRetry) return;
+    busy.current = true;
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      if (!mounted.current) return;
+      if (error || data?.session?.user?.id !== profileRetry.id) {
+        setProfileRetry(null);
+        setFeedback("Sign in again to finish loading your profile.");
+        return;
+      }
+      await finishSignIn(profileRetry);
+    } catch {
+      // Keep the profile check available if the session request failed transiently.
+    } finally {
+      busy.current = false;
+      if (mounted.current) setLoading(false);
+    }
+  }
 
   async function handleLogin(event) {
     event.preventDefault();
 
-    if (loading || socialBusy) return;
+    if (busy.current || socialBusy) return;
 
     const formData = new FormData(event.currentTarget);
     const submittedEmail = String(formData.get("email") || "").trim();
@@ -43,6 +85,8 @@ function Login({ requestedPath }) {
       setFeedback("Please enter your email and password.");
       return;
     }
+    busy.current = true;
+    setFeedback("");
     setLoading(true);
 
     try {
@@ -51,46 +95,31 @@ function Login({ requestedPath }) {
         password: submittedPassword,
       });
 
-      if (error) {
-        console.error("Login response error:", error);
-        console.error("Login error:", error);
+      if (!mounted.current) return;
+      if (error || !data?.user) {
         setFeedback("Unable to log in. Check your email and password and try again.");
         return;
       }
-
-      const requestedRedirect = searchParams.get("redirect");
-      const redirect = safeRedirect(requestedRedirect);
-
-      const { data: profile, error: profileError } = await supabase
-        .from("profiles")
-        .select("username, avatar_url")
-        .eq("id", data.user.id)
-        .maybeSingle();
-
-      if (profileError) {
-        console.error("Profile lookup error:", profileError);
-        navigate(
-          `/profile/setup?redirect=${encodeURIComponent(redirect)}`,
-          { replace: true }
-        );
-        return;
-      }
-
-      if (!profile?.username?.trim()) {
-        navigate(
-          `/profile/setup?redirect=${encodeURIComponent(redirect)}`,
-          { replace: true }
-        );
-        return;
-      }
-
-      navigate(redirect, { replace: true });
-    } catch (unexpectedError) {
-      console.error("Unexpected login error:", unexpectedError);
-      setFeedback("Unable to log in. Please try again.");
+      setPassword("");
+      await finishSignIn({ id: data.user.id, destination });
+    } catch {
+      if (mounted.current) setFeedback("Unable to log in. Please try again.");
     } finally {
-      setLoading(false);
+      busy.current = false;
+      if (mounted.current) setLoading(false);
     }
+  }
+
+  if (profileRetry) {
+    return (
+      <AuthCard title="Finish signing in">
+        <div ref={profileRecovery}>
+          <FormAlert onRetry={retryProfile} retryLabel={loading ? "Checking profile…" : "Retry profile check"}>
+            You’re signed in. We couldn’t load your profile.
+          </FormAlert>
+        </div>
+      </AuthCard>
+    );
   }
 
   return (
@@ -100,7 +129,7 @@ function Login({ requestedPath }) {
         <div className="auth-footer">
           <p>
             Don&apos;t have an account?{" "}
-            <Link to={`/register?redirect=${encodeURIComponent(safeRedirect(searchParams.get("redirect")))}`}>
+            <Link to={`/register?redirect=${encodeURIComponent(destination)}`}>
               Sign up
             </Link>
           </p>
@@ -153,7 +182,7 @@ function Login({ requestedPath }) {
 
       <div className="auth-divider"><span>Or</span></div>
 
-      <SocialLogin redirect={safeRedirect(searchParams.get('redirect'))} disabled={loading} onBusy={setSocialBusy} />
+      <SocialLogin redirect={destination} disabled={loading} onBusy={setSocialBusy} />
     </AuthCard>
   );
 }

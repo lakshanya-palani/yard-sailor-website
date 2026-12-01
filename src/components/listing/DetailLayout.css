@@ -18,6 +18,9 @@
 
 .listing-detail__panel { display: grid; gap: 20px; padding: 28px; }
 .listing-detail__panel > * { margin: 0; }
+.listing-detail__skeleton-media { position: absolute; inset: 0; border-radius: inherit; }
+.listing-detail__skeleton-lines { display: grid; gap: 8px; }
+.listing-detail__skeleton-seller { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; gap: 10px; }
 
 @media (min-width: 901px) {
   .listing-detail__media { position: sticky; top: 24px; }

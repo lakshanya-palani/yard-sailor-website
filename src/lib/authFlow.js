@@ -7,7 +7,12 @@ export const authReturnStorage={
 };
 export function returnPath(value) {
   const path=safeRedirect(value);
-  return /^\/(auth\/callback|login|register)(?:[/?#]|$)/.test(path)?'/':path;
+  try {
+    const normalized = decodeURI(new URL(path, 'https://yard-sailor.invalid').pathname);
+    return /^\/(?:\/|(?:auth\/callback|login|register)(?:\/|$))/i.test(normalized) ? '/' : path;
+  } catch {
+    return '/';
+  }
 }
 export function saveReturn(storage,value) {
   const path=returnPath(value);

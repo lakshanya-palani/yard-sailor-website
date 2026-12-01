@@ -1,10 +1,11 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
-import { isAbsolute, join, relative } from 'node:path';
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { readStripeTestKey } from './stripe-local-key.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const workdir = join(root, '.stripe-checkout.local');
@@ -33,7 +34,7 @@ async function stageStack() {
   for (const name of (await readdir(migrations)).filter(name => name.endsWith('.sql'))) {
     await cp(join(migrations, name), join(supabaseDir, 'migrations', name));
   }
-  for (const name of ['_shared', 'create-checkout-session', 'manage-checkout', 'stripe-webhook']) {
+  for (const name of ['_shared', 'create-checkout-session', 'manage-checkout', 'stripe-webhook', 'secure-image-upload']) {
     await cp(join(root, 'supabase', 'functions', name), join(supabaseDir, 'functions', name), {
       recursive: true,
       filter: path => !path.split('/').at(-1).startsWith('.env'),
@@ -118,23 +119,13 @@ async function prepare() {
   console.log(`Local checkout fixture ready. Buyer: buyer@yard-sailor.test. Seller: seller@yard-sailor.test. Synthetic password: ${password}`);
 }
 
-async function readTestKey(path) {
-  if (!path || !isAbsolute(path)) throw new Error('Provide the absolute path to your private Yard Sailor sandbox key file.');
-  const resolved = await realpath(path);
-  const pathFromRoot = relative(await realpath(root), resolved);
-  const info = await stat(resolved);
-  if (!pathFromRoot.startsWith('../') || !info.isFile() || (info.mode & 0o077) !== 0) {
-    throw new Error('Keep the key file outside this worktree with permissions 0600.');
-  }
-  const key = (await readFile(resolved, 'utf8')).trim();
-  if (!/^sk_test_[A-Za-z0-9]+$/.test(key)) throw new Error('An existing Stripe sandbox secret key is required.');
+async function verifySandboxAccount(key) {
   const response = await fetch('https://api.stripe.com/v1/account', {
     headers: { Authorization: `Bearer ${key}` },
     redirect: 'error',
     signal: AbortSignal.timeout(10000),
   });
   if (!response.ok || (await response.json()).id !== stripeAccount) throw new Error('The key must belong to the Yard Sailor Stripe sandbox.');
-  return key;
 }
 
 async function waitForWebhook() {
@@ -149,16 +140,25 @@ async function waitForWebhook() {
 }
 
 async function connect(path) {
+  const key = await readStripeTestKey(root, path);
   const local = localStatus();
   requireLoopbackBindings();
-  const key = await readTestKey(path);
+  await verifySandboxAccount(key);
   const stripeEnv = { ...process.env, STRIPE_API_KEY: key };
   const listener = ['listen', '--events-from', '@self', '--events', events, '--forward-to', `${apiUrl}/functions/v1/stripe-webhook`];
   const signingSecret = call('npx', [...stripe, ...listener, '--print-secret'], 'Getting the local Stripe signing secret', stripeEnv).trim();
   if (!/^whsec_[A-Za-z0-9]+$/.test(signingSecret)) throw new Error('Stripe did not return a local webhook signing secret.');
   const runtimeDir = await mkdtemp(join(workdir, 'edge-'));
   const envPath = join(runtimeDir, 'edge.env');
-  await writeFile(envPath, `STRIPE_SECRET_KEY=${key}\nSTRIPE_WEBHOOK_SECRET=${signingSecret}\nAPP_SITE_URL=${siteUrl}\nSTRIPE_TEST_CHECKOUT_ENABLED=true\n`, { mode: 0o600, flag: 'wx' });
+  await writeFile(envPath, [
+    `STRIPE_SECRET_KEY=${key}`,
+    `STRIPE_WEBHOOK_SECRET=${signingSecret}`,
+    `APP_SITE_URL=${siteUrl}`,
+    `ALLOWED_ORIGINS=${siteUrl}`,
+    `UPLOAD_PUBLIC_ORIGIN=${apiUrl}`,
+    'STRIPE_TEST_CHECKOUT_ENABLED=true',
+    '',
+  ].join('\n'), { mode: 0o600, flag: 'wx' });
 
   const children = [];
   const start = (program, args, env = process.env) => {
@@ -223,7 +223,7 @@ try {
     call('npx', [...supabase, 'stop'], 'Stopping the isolated Supabase stack');
     console.log('Isolated checkout stack stopped.');
   } else {
-    console.log('Usage: npm run stripe:local -- prepare | connect /absolute/private/keyfile | stop');
+    console.log('Usage: npm run stripe:local -- prepare | connect [/absolute/private/keyfile] | stop');
     process.exitCode = 1;
   }
 } catch (error) {

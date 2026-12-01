@@ -2,6 +2,7 @@ const EARTH_RADIUS_MILES = 3958.8;
 let locationRequest;
 let cachedLocation;
 let cachedLocationAt = 0;
+let finderLocation;
 const LOCATION_CACHE_MS = 5 * 60 * 1000;
 
 export function calculateDistanceMiles(lat1, lon1, lat2, lon2) {
@@ -62,35 +63,43 @@ export function requestUserLocation({ refresh = false } = {}) {
   return locationRequest;
 }
 
+// Keep the selected coordinates in memory. Router history only holds the reference.
+export function rememberFinderLocation(location, userId, now = Date.now()) {
+  const token = crypto.randomUUID();
+  finderLocation = { token, userId, location, expires: now + LOCATION_CACHE_MS };
+  return token;
+}
+
+export function readFinderLocation(token, userId, now = Date.now()) {
+  if (!finderLocation || finderLocation.expires <= now) return null;
+  return finderLocation.token === token && finderLocation.userId === userId
+    ? finderLocation.location
+    : null;
+}
+
 export async function geocodeAddress(address) {
   const token = import.meta.env.VITE_MAPBOX_TOKEN;
-  if (!token) throw new Error("Mapbox is not configured for address lookup.");
+  const unavailable = "Address search is unavailable right now. Try again.";
+  if (!token) throw new Error(unavailable);
 
-  const response = await fetch(
-    `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(address)}.json?access_token=${encodeURIComponent(token)}&limit=1&country=US`
-  );
-
-  if (!response.ok) throw new Error("Unable to look up that address right now.");
-  const data = await response.json();
-  const feature = data.features?.[0];
+  let feature;
+  try {
+    const response = await fetch(
+      `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(address)}.json?access_token=${encodeURIComponent(token)}&limit=1&country=US`,
+      { signal: AbortSignal.timeout(10000) },
+    );
+    if (!response.ok) throw new Error();
+    feature = (await response.json()).features?.[0];
+  } catch {
+    throw new Error(unavailable);
+  }
   const geometryCoordinates = feature?.geometry?.coordinates;
-
-  if (!Array.isArray(geometryCoordinates) || geometryCoordinates.length < 2) {
-    throw new Error("Could not find valid coordinates for this address.");
-  }
-
-  const [rawLongitude, rawLatitude] = geometryCoordinates;
-  if (!hasValidCoordinates(rawLatitude, rawLongitude)) {
-    throw new Error("Invalid coordinates returned for this address.");
-  }
-  const latitude = Number(rawLatitude);
-  const longitude = Number(rawLongitude);
-
+  const [longitude, latitude] = Array.isArray(geometryCoordinates) ? geometryCoordinates : [];
   if (!hasValidCoordinates(latitude, longitude)) {
-    throw new Error("Invalid coordinates returned for this address.");
+    throw new Error("Couldn't find that location. Check the city, ZIP code, or address.");
   }
 
-  return { latitude, longitude, placeName: feature.place_name };
+  return { latitude: Number(latitude), longitude: Number(longitude), placeName: feature.place_name };
 }
 
 export function getPublicLocation(address) {

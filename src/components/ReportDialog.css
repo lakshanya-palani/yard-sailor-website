@@ -1,0 +1,19 @@
+.report-dialog-trigger { justify-self: start; }
+
+.report-dialog {
+  width: min(480px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-lg);
+}
+
+.report-dialog::backdrop { background: var(--color-backdrop); }
+.report-dialog__panel { display: grid; gap: 16px; padding: 24px; }
+.report-dialog__panel h2 { margin: 0; font-size: 24px; }
+.report-dialog__panel > p { margin: 0; color: var(--color-muted); }
+.report-dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }

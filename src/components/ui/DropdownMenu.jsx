@@ -150,7 +150,7 @@ export function DropdownMenu({
               className: itemClass,
               onClick: (event) => handleSelect(item, event),
             };
-            if (item.to) return <Link key={index} to={item.to} {...common}>{content}</Link>;
+            if (item.to) return <Link key={index} to={item.to} state={item.state} {...common}>{content}</Link>;
             if (item.href) return <a key={index} href={item.href} {...common}>{content}</a>;
             return (
               <button key={index} type="button" disabled={item.disabled} {...common}>

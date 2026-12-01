@@ -2,35 +2,25 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import { supabase } from "../lib/supabase";
-import { geocodeAddress, hasValidCoordinates } from "../utils/location";
-import { ListingFormPage, ListingFormStatus } from "../components/listing/ListingFormPage";
+import { geocodeAddress } from "../utils/location";
+import { ListingFormLoading, ListingFormPage, ListingFormStatus } from "../components/listing/ListingFormPage";
 import { YardSaleFormFields } from "../components/listing/YardSaleFormFields";
-import { validateSale, validImages, useListingDraft, useUnsavedChanges } from "../lib/listingEditor";
+import { useListingPhotos } from "../components/listing/useListingPhotos";
+import { validateSale, useListingDraft, useUnsavedChanges } from "../lib/listingEditor";
 import { uploadImage } from "../lib/uploads";
 
 
 function PostYardSale() {
   const { user, loading } = useAuth();
-  if (loading) return <ListingFormStatus kind="loading">Loading…</ListingFormStatus>;
-  if (!user) return <ListingFormStatus>Please log in to post a listing.</ListingFormStatus>;
+  if (loading) return <ListingFormLoading title="Post a yard sale" type="yard-sale" />;
+  if (!user) return <ListingFormStatus>Sign in to post a yard sale.</ListingFormStatus>;
   return <PostYardSaleForm key={user.id} ownerId={user.id} />;
 }
 
 function PostYardSaleForm({ ownerId }) {
   const navigate = useNavigate();
-  const previewUrls = useRef(new Set());
-  useEffect(() => {
-    const urls = previewUrls.current;
-    return () => { urls.forEach(url => URL.revokeObjectURL(url)); urls.clear(); };
-  }, []);
-  function createPreview(file) {
-    const url = URL.createObjectURL(file);
-    previewUrls.current.add(url);
-    return url;
-  }
-
   const [form, setForm] = useState({ title: "", description: "", address: "", startTime: "", endTime: "" });
-  const [images, setImages] = useState([]);
+  const photoField = useListingPhotos();
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const activeRef = useRef(false);
@@ -40,38 +30,17 @@ function PostYardSaleForm({ ownerId }) {
   }, []);
   const [message, setMessage] = useState("");
   const { ready: draftReady, clear: clearDraft } = useListingDraft("yard-sale", ownerId, form, (saved) => setForm((current) => ({ ...current, ...saved })));
-  useUnsavedChanges(Boolean(Object.values(form).some(Boolean) || images.length));
+  useUnsavedChanges(Object.values(form).some(Boolean) || photoField.newPhotos.length > 0);
 
   function updateValue(name, value) {
     setForm((current) => ({ ...current, [name]: value }));
   }
 
-  function selectImages(event) {
-    const files = Array.from(event.target.files || []).slice(0, 8 - images.length);
-    if (!validImages(files)) {
-      setMessage("Each image must be a JPEG, PNG, or WebP file no larger than 5 MB.");
-      event.target.value = "";
-      return;
-    }
-    const additions = files.map((file) => ({ id: crypto.randomUUID(), file, preview: createPreview(file) }));
-    setImages((current) => {
-      const accepted = additions.slice(0, Math.max(0, 8 - current.length));
-      additions.slice(accepted.length).forEach((image) => URL.revokeObjectURL(image.preview));
-      return [...current, ...accepted];
-    });
-    event.target.value = "";
-  }
-
-  function removeImage(image) {
-    URL.revokeObjectURL(image.preview);
-    setImages((current) => current.filter((item) => item.id !== image.id));
-  }
-
   async function handleSubmit(event) {
     event.preventDefault();
-    if (submittingRef.current) return;
+    if (submittingRef.current || !draftReady) return;
     const title = form.title.trim(), description = form.description.trim(), address = form.address.trim();
-    const validation = validateSale(form) || (images.length === 0 ? "Please upload at least one yard sale image." : "");
+    const validation = validateSale(form) || (photoField.newPhotos.length === 0 ? "Add at least one photo." : "");
     if (validation) { setMessage(validation); return; }
     setMessage("");
     submittingRef.current = true;
@@ -91,27 +60,26 @@ function PostYardSaleForm({ ownerId }) {
       } catch (error) {
         if (!activeRef.current) return;
         console.error("Yard sale address geocoding failed:", error);
-        setMessage("Unable to save your changes. Please check the fields and try again.");
+        setMessage("We couldn’t find that address. Check the street, city, and ZIP code, then try again.");
         return;
       }
 
       if (!activeRef.current) return;
-      const latitude = Number(coordinates.latitude);
-      const longitude = Number(coordinates.longitude);
+      const { latitude, longitude } = coordinates;
 
-      if (!hasValidCoordinates(latitude, longitude)) {
-        setMessage("The address did not return valid map coordinates. Please check it and try again.");
+      let imageUrls;
+      try {
+        imageUrls = await photoField.uploadPhotos(async (file) => {
+          const { data: uploadAuth, error: uploadAuthError } = await supabase.auth.getUser();
+          if (!activeRef.current || uploadAuthError || uploadAuth.user?.id !== ownerId) throw new Error("Your session has changed. Please log in again.");
+          return uploadImage(file, "yard-sales", ownerId);
+        });
+      } catch (error) {
+        if (activeRef.current) setMessage(error.message);
         return;
       }
 
-      const imageUrls = [];
-      for (const image of images) {
-        const { data: uploadAuth, error: uploadAuthError } = await supabase.auth.getUser();
-        if (!activeRef.current) return;
-        if (uploadAuthError || uploadAuth.user?.id !== ownerId) throw new Error("Your session has changed. Please log in again.");
-        imageUrls.push(await uploadImage(image.file, 'yard-sales'));
-      }
-
+      if (!activeRef.current) return;
       const { data: currentAuth, error: currentAuthError } = await supabase.auth.getUser();
       if (!activeRef.current) return;
       if (currentAuthError || currentAuth.user?.id !== authData.user.id) throw new Error("Your session has changed. Please log in again.");
@@ -137,7 +105,7 @@ function PostYardSaleForm({ ownerId }) {
       if (!activeRef.current) return;
       if (error) {
         console.error("Yard sale insert failed:", error);
-        setMessage("Unable to save your changes. Please check the fields and try again.");
+        setMessage("Unable to post your yard sale. Try again.");
         return;
       }
       if (!data?.id) throw new Error("The listing could not be confirmed.");
@@ -147,34 +115,31 @@ function PostYardSaleForm({ ownerId }) {
     } catch (error) {
       if (!activeRef.current) return;
       console.error("Unexpected yard sale posting error:", error);
-      setMessage("Unable to post your yard sale. Please try again.");
+      setMessage("Unable to post your yard sale. Try again.");
     } finally {
       submittingRef.current = false;
       if (activeRef.current) setSubmitting(false);
     }
   }
 
-  const imageItems = images.map((image) => ({ key: image.id, src: image.preview }));
-
   return (
     <ListingFormPage
-      title="Post a Yard Sale"
-      subtitle="Share your event so nearby sailors can discover it on the map."
+      title="Post a yard sale"
+      type="yard-sale"
       onSubmit={handleSubmit}
-      locked={!draftReady}
+      loading={!draftReady}
       message={message}
       submitting={submitting}
-      submitLabel="Post Yard Sale"
-      submittingLabel="Posting..."
+      submitLabel="Post yard sale"
+      submittingLabel="Posting…"
+      discardOnCancel={photoField.newPhotos.length > 0 && "photos"}
       onCancel={() => navigate("/")}
     >
       <YardSaleFormFields
         values={form}
         onChange={updateValue}
-        images={imageItems}
-        maxImages={8}
-        onSelectImages={selectImages}
-        onRemoveImage={(index) => removeImage(images[index])}
+        photoField={photoField}
+        requirePhoto
       />
     </ListingFormPage>
   );

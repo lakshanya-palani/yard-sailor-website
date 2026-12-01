@@ -50,6 +50,7 @@
 .listing-gallery__thumb:hover { opacity: 1; }
 .listing-gallery__thumb.is-current { border-color: var(--color-ink); opacity: 1; }
 .listing-gallery__thumb img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.listing-gallery__thumb-fallback { display: block; margin: auto; color: var(--color-muted); }
 
 @media (max-width: 480px) {
   .listing-gallery__thumb { width: 60px; height: 60px; }

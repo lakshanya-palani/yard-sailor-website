@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams, useLocation } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { useCart } from "../context/CartContext";
+import { useSaved } from "../context/SavedContext";
 import { commerceError, productLogin, startConversation } from "../lib/commerce";
 import { PAYMENTS_ENABLED } from "../lib/features";
 import { Button } from "../components/ui/Button";
@@ -20,7 +21,7 @@ import { DeliveryTags } from "../components/listing/DeliveryTags";
 import { SellerChip } from "../components/listing/SellerChip";
 import { ImageGallery } from "../components/listing/ImageGallery";
 import { OwnerActions } from "../components/listing/OwnerActions";
-import { DetailLayout } from "../components/listing/DetailLayout";
+import { DetailLayout, DetailLayoutSkeleton } from "../components/listing/DetailLayout";
 import { MetaList } from "../components/listing/MetaList";
 import { useToast } from "../hooks/useToast";
 import { categoryLabel } from "../lib/listingOptions";
@@ -30,10 +31,10 @@ import "./ProductDetail.css";
 function ProductDetail() {
   const { id } = useParams();
   const { userId } = useCart();
-  return <ProductDetailForListing key={`${id}:${userId || "signed-out"}`} id={id} />;
+  return <ProductDetailForListing key={`${id}:${userId || "signed-out"}`} id={id} currentUserId={userId} />;
 }
 
-function ProductDetailForListing({ id }) {
+function ProductDetailForListing({ id, currentUserId }) {
   const location = useLocation();
   const active = useRef(false);
   useEffect(() => {
@@ -42,6 +43,7 @@ function ProductDetailForListing({ id }) {
   }, []);
   const [saveParams] = useSearchParams();
   const { add } = useCart();
+  const { ids: savedIds, loading: loadingSaved } = useSaved();
   const [action, setAction] = useState(null);
   const [feedback, setFeedback] = useState("");
   const [actionError, setActionError] = useState("");
@@ -50,24 +52,24 @@ function ProductDetailForListing({ id }) {
   const [deleting, setDeleting] = useState(false);
   const { data: listing, loading, error: loadError, reload } = useAsync(async () => {
     const { data: product, error } = await supabase.from("products").select("*").eq("id", id).maybeSingle();
+    if (error?.code === "22P02") return null;
     if (error) throw error;
     if (!product) return null;
-    const [profiles, { data: authData }] = await Promise.all([
-      fetchProfilesByIds([product.user_id]),
-      supabase.auth.getSession(),
-    ]);
-    return { product, seller: profiles[product.user_id] || null, currentUserId: authData?.session?.user?.id || null };
+    const profiles = await fetchProfilesByIds([product.user_id]);
+    return { product, seller: profiles[product.user_id] || null };
   }, [id]);
-  const { product = null, seller = null, currentUserId = null } = listing || {};
+  const { product = null, seller = null } = listing || {};
 
   async function purchaseAction(kind) {
     if (action || (kind === "buy" && !PAYMENTS_ENABLED)) return;
     setAction(kind); setFeedback(""); setActionError("");
     try {
-      const { data: { user }, error } = await supabase.auth.getUser();
+      const { data, error } = await supabase.auth.getUser();
       if (!active.current) return;
       if (error && error.name !== "AuthSessionMissingError") throw error;
+      const user = data?.user;
       if (!user) { navigate(productLogin(id)); return; }
+      if (currentUserId && user.id !== currentUserId) return;
       if (user.id === product.user_id) throw new Error("You cannot buy or message your own listing.");
       if (kind === 'buy') {
         const result = await startCheckout([id], 'buy_now');
@@ -106,10 +108,10 @@ function ProductDetailForListing({ id }) {
   }
 
   if (loading) {
-    return <PageShell><StatusMessage kind="loading" title="Loading product..." /></PageShell>;
+    return <PageShell className="product-detail-page"><DetailLayoutSkeleton label="Loading product…" /></PageShell>;
   }
 
-  if (loadError) return <PageShell><StatusMessage kind="error" titleAs="h1" title="Unable to load product" onRetry={reload}>Please try again.</StatusMessage></PageShell>;
+  if (loadError) return <PageShell><StatusMessage kind="error" titleAs="h1" title="Unable to load product" onRetry={reload} /></PageShell>;
 
   if (!product) {
     return (
@@ -118,7 +120,7 @@ function ProductDetailForListing({ id }) {
           kind="empty"
           titleAs="h1"
           title="Product not found"
-          action={<Button variant="secondary" to="/">Return home</Button>}
+          action={<Button variant="secondary" to="/shop">Browse the shop</Button>}
         >
           <p>This posting may no longer be available.</p>
         </StatusMessage>
@@ -126,7 +128,8 @@ function ProductDetailForListing({ id }) {
     );
   }
 
-  const isOwner = product.user_id === currentUserId;
+  const isOwner = Boolean(currentUserId && product.user_id === currentUserId);
+  const finishingSave = currentUserId && saveParams.get("save") === "1" && !loadingSaved && !savedIds.has(product.id);
   const images = product.image_urls || [];
 
   return (
@@ -139,7 +142,7 @@ function ProductDetailForListing({ id }) {
           <Price value={product.price} className="product-detail-price" />
         </header>
 
-        {saveParams.get("save") === "1" && <p className="product-detail-note">Use the heart below to finish saving this item. Saving does not reserve it.</p>}
+        {finishingSave && <p className="product-detail-note">Select Save Item to finish.</p>}
         <SaveButton productId={product.id} title={product.title} detail />
 
         <MetaList
@@ -159,7 +162,7 @@ function ProductDetailForListing({ id }) {
         <DeliveryTags pickup={product.pickup} shipping={product.shipping} />
 
         <SellerChip className="product-detail-seller" profile={seller} label="Listed by" size={42} />
-        
+
         {isOwner ? (
           <OwnerActions
             editTo={`/products/${product.id}/edit`}
@@ -167,7 +170,7 @@ function ProductDetailForListing({ id }) {
             busy={deleting}
             confirm={{
               title: "Cancel this posting?",
-              body: "Are you sure you want to cancel this posting? It will be removed from Yard Sailor.",
+              body: "This removes the listing from Yard Sailor.",
               confirmLabel: "Cancel Posting",
             }}
           />
@@ -183,12 +186,10 @@ function ProductDetailForListing({ id }) {
             </div>
             {feedback && <FormAlert tone="success">{feedback} <Link to="/cart">View cart</Link></FormAlert>}
             {actionError && <FormAlert tone="error">{actionError}</FormAlert>}
-            
             <div className="product-report-actions">
+              <ReportListing listingId={product.id} ownerId={product.user_id} />
               <ReportSeller sellerId={product.user_id} />
-              <ReportListing listingId={product.id} listingType="product" ownerId={product.user_id}/>
             </div>
-            
           </div>
         )}
       </DetailLayout>

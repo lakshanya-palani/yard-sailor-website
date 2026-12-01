@@ -69,9 +69,9 @@ function Products({ onProductsLoaded, previewLimit = 10 }) {
     <section className="products-section">
       <SectionHeader
         className="products-heading"
-        title="Newest Sailor Products"
+        title="Latest listings"
         linkTo="/shop"
-        linkLabel="View All"
+        linkLabel="Shop all items"
       />
 
       {loading && !data ? (

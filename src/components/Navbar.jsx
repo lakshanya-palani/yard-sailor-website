@@ -1,5 +1,5 @@
 import NotificationBell from "./NotificationBell";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown, LogOut, Menu, ShoppingCart, UserRound, X } from "lucide-react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
@@ -11,7 +11,9 @@ import { visibleAccountLinks } from "../lib/accountLinks";
 import { useDismissable } from "../hooks/useDismissable";
 import { useToast } from "../hooks/useToast";
 import { Avatar } from "./ui/Avatar";
+import { CountBadge } from "./ui/Badge";
 import { DropdownMenu } from "./ui/DropdownMenu";
+import { IconButton } from "./ui/IconButton";
 import SearchBar from "./SearchBar";
 
 const SELL_ITEMS = [
@@ -22,7 +24,7 @@ const MORE_ITEMS = [
   { label: "About", to: "/about" },
   { label: "Contact", to: "/contact" },
 ];
-const DESKTOP_QUERY = "(min-width: 1024px)";
+const MOBILE_QUERY = "(max-width: 1023px)";
 
 function Navbar() {
   const { count } = useCart();
@@ -32,9 +34,8 @@ function Navbar() {
   const navigate = useNavigate();
   const [profile, setProfile] = useState(null);
   const [loggingOut, setLoggingOut] = useState(false);
-  // The drawer is open only for the location it was opened on, so any route
-  // change (including re-clicking the current page) closes it.
   const [navOpenKey, setNavOpenKey] = useState(null);
+  if (navOpenKey !== null && navOpenKey !== location.key) setNavOpenKey(null);
   const navOpen = navOpenKey !== null && navOpenKey === location.key;
   const navRef = useRef(null);
   const navButtonRef = useRef(null);
@@ -59,18 +60,24 @@ function Navbar() {
 
   const closeNav = () => setNavOpenKey(null);
 
-  useDismissable(navRef, navOpen, (reason) => {
+  function closeMobileNav() {
+    if (!navOpen) return;
     closeNav();
-    if (reason === "escape") navButtonRef.current?.focus();
+    navButtonRef.current?.focus();
+  }
+
+  useDismissable(navRef, navOpen, (_reason, event) => {
+    event.preventDefault();
+    closeMobileNav();
   }, { ignoreRefs: [navButtonRef] });
 
   // The backdrop makes this a modal drawer: keep keyboard and assistive
   // technology focus on its links and close button until it is dismissed.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!navOpen) return undefined;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const background = Array.from(document.querySelectorAll("main, footer, .navbar-logo, .navbar-search, .navbar-account"));
+    const background = Array.from(document.querySelectorAll(".skip-link, main, footer, .navbar-logo, .navbar-search, .navbar-account"));
     const inertBefore = background.map(element => element.inert);
     background.forEach(element => { element.inert = true; });
     const controls = () => [
@@ -104,8 +111,15 @@ function Navbar() {
   // The drawer only exists below the desktop breakpoint; close it if the window grows past it.
   useEffect(() => {
     if (!navOpen || typeof window.matchMedia !== "function") return undefined;
-    const query = window.matchMedia(DESKTOP_QUERY);
-    const handleChange = (event) => { if (event.matches) setNavOpenKey(null); };
+    const query = window.matchMedia(MOBILE_QUERY);
+    const handleChange = (event) => {
+      if (event.matches) return;
+      setNavOpenKey(null);
+      const focused = document.activeElement;
+      if (!navRef.current?.contains(focused) || !focused.getClientRects().length) {
+        navRef.current?.querySelector("a[href]")?.focus();
+      }
+    };
     query.addEventListener("change", handleChange);
     return () => query.removeEventListener("change", handleChange);
   }, [navOpen]);
@@ -138,6 +152,7 @@ function Navbar() {
     ...visibleAccountLinks().map(({ to, label, icon: Icon }) => ({
       to,
       label,
+      state: to === "/help" && location.pathname !== "/help" ? { supportFrom: location.pathname } : undefined,
       icon: <Icon size={18} strokeWidth={2} />,
     })),
     { divider: true },
@@ -163,9 +178,9 @@ function Navbar() {
         <SearchBar className="navbar-search" onFocus={closeNav} />
 
         <nav ref={navRef} id="main-navigation" className={`navbar-center${navOpen ? " is-open" : ""}`} aria-label="Main navigation">
-          <NavLink to="/shop" onClick={closeNav}>Shop</NavLink>
-          <NavLink to="/find-yard-sale" onClick={closeNav}>Yard Sales</NavLink>
-          {user && <><NavLink to="/saved" onClick={closeNav}>Saved</NavLink><NavLink to="/messages" onClick={closeNav}>Messages</NavLink></>}
+          <NavLink to="/shop" onClick={closeMobileNav}>Shop</NavLink>
+          <NavLink to="/find-yard-sale" onClick={closeMobileNav}>Yard Sales</NavLink>
+          {user && <><NavLink to="/saved" onClick={closeMobileNav}>Saved</NavLink><NavLink to="/messages" onClick={closeMobileNav}>Messages</NavLink></>}
           <div className="desktop-nav-menus">
             <DropdownMenu
               label={<>Sell <ChevronDown size={16} aria-hidden="true" /></>}
@@ -181,10 +196,9 @@ function Navbar() {
             />
           </div>
           <div className="mobile-nav-links">
-            <NavLink to="/post-sale" onClick={closeNav}>Post an item</NavLink>
-            <NavLink to="/post-yard-sale" onClick={closeNav}>Post a yard sale</NavLink>
-            <NavLink to="/about" onClick={closeNav}>About</NavLink>
-            <NavLink to="/contact" onClick={closeNav}>Contact</NavLink>
+            {[...SELL_ITEMS, ...MORE_ITEMS].map(({ label, to }) => (
+              <NavLink key={to} to={to} onClick={closeMobileNav}>{label}</NavLink>
+            ))}
           </div>
         </nav>
 
@@ -219,27 +233,27 @@ function Navbar() {
 
           {user && <NotificationBell userId={user.id} />}
 
-          <button
+          <Link
             className="cart-button"
-            type="button"
-            aria-label={`Shopping cart${count ? `, ${count} items` : ""}`}
-            onClick={() => { closeNav(); navigate("/cart"); }}
+            to="/cart"
+            aria-label={`Shopping cart${count ? `, ${count} ${count === 1 ? "item" : "items"}` : ""}`}
+            onClick={closeNav}
           >
             <ShoppingCart size={22} strokeWidth={2} aria-hidden="true" />
-            {count > 0 && <span className="cart-count">{count}</span>}
-          </button>
+            {count > 0 && <CountBadge count={count} className="cart-count" />}
+          </Link>
         </div>
-        <button
+        <IconButton
           ref={navButtonRef}
           className="navbar-menu-button"
-          type="button"
-          aria-label={navOpen ? "Close menu" : "Open menu"}
+          variant="dark"
+          label={navOpen ? "Close menu" : "Open menu"}
           aria-expanded={navOpen}
           aria-controls="main-navigation"
-          onClick={() => setNavOpenKey(navOpen ? null : location.key)}
+          onClick={() => navOpen ? closeMobileNav() : setNavOpenKey(location.key)}
         >
           {navOpen ? <X size={22} strokeWidth={2} aria-hidden="true" /> : <Menu size={22} strokeWidth={2} aria-hidden="true" />}
-        </button>
+        </IconButton>
       </header>
     </>
   );

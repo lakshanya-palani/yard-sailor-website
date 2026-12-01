@@ -13,7 +13,10 @@ export function ImageGallery({ images, alt = "Listing", label = "Images", classN
   const key = list.join("|");
   // Reset to the first image whenever the image set changes.
   const [selection, setSelection] = useState({ key, index: 0 });
+  const [failedImages, setFailedImages] = useState(() => new Set());
   const index = selection.key === key ? Math.min(selection.index, Math.max(list.length - 1, 0)) : 0;
+  const image = list[index];
+  const imageUnavailable = failedImages.has(image);
   const thumbsRef = useRef(null);
   const count = list.length;
   const multiple = count > 1;
@@ -32,6 +35,10 @@ export function ImageGallery({ images, alt = "Listing", label = "Images", classN
     if ((event.key === "Home" || event.key === "End") && !fromThumb) return;
     event.preventDefault();
     select(moves[event.key], { focusThumb: fromThumb });
+  }
+
+  function markUnavailable(source) {
+    setFailedImages(current => current.has(source) ? current : new Set([...current, source]));
   }
 
   const classes = ["listing-gallery", className].filter(Boolean).join(" ");
@@ -54,13 +61,18 @@ export function ImageGallery({ images, alt = "Listing", label = "Images", classN
       aria-roledescription={multiple ? "carousel" : undefined}
       onKeyDown={handleKeyDown}
     >
-      <div className="listing-gallery__frame">
-        <img
-          className="listing-gallery__image"
-          src={list[index]}
-          alt={multiple ? `${alt} — image ${index + 1} of ${count}` : alt}
-          decoding="async"
-        />
+      <div className={`listing-gallery__frame${imageUnavailable ? " listing-gallery__frame--empty" : ""}`}>
+        {imageUnavailable ? (
+          <><ImageOff size={36} aria-hidden="true" /><span>Photo unavailable</span></>
+        ) : (
+          <img
+            className="listing-gallery__image"
+            src={image}
+            alt={multiple ? `${alt} — image ${index + 1} of ${count}` : alt}
+            decoding="async"
+            onError={() => markUnavailable(image)}
+          />
+        )}
         {multiple && (
           <>
             <IconButton variant="overlay" className="listing-gallery__nav listing-gallery__nav--prev" label="Previous image" onClick={() => select(index - 1)}>
@@ -77,16 +89,18 @@ export function ImageGallery({ images, alt = "Listing", label = "Images", classN
         <>
           <p className="sr-only" aria-live="polite">Image {index + 1} of {count}</p>
           <ul className="listing-gallery__thumbs" ref={thumbsRef}>
-            {list.map((image, i) => (
-              <li key={`${image}-${i}`}>
+            {list.map((source, i) => (
+              <li key={`${source}-${i}`}>
                 <button
                   type="button"
                   className={`listing-gallery__thumb${i === index ? " is-current" : ""}`}
-                  aria-label={`Show image ${i + 1} of ${count}`}
+                  aria-label={`Show image ${i + 1} of ${count}${failedImages.has(source) ? " (unavailable)" : ""}`}
                   aria-current={i === index ? "true" : undefined}
                   onClick={() => select(i)}
                 >
-                  <img src={image} alt="" loading="lazy" decoding="async" />
+                  {failedImages.has(source) ? <ImageOff className="listing-gallery__thumb-fallback" size={24} aria-hidden="true" /> : (
+                    <img src={source} alt="" loading="lazy" decoding="async" onError={() => markUnavailable(source)} />
+                  )}
                 </button>
               </li>
             ))}

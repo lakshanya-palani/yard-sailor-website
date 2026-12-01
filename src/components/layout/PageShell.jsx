@@ -9,8 +9,9 @@ const WIDTHS = new Set(['narrow', 'default', 'wide', 'full']);
  */
 export function PageShell({ width = 'default', as: Tag = 'main', className, children }) {
   const size = WIDTHS.has(width) ? width : 'default';
+  const landmark = Tag === 'main' ? { id: 'main-content', tabIndex: -1 } : undefined;
   return (
-    <Tag className={['ui-page-shell', className].filter(Boolean).join(' ')}>
+    <Tag className={['ui-page-shell', className].filter(Boolean).join(' ')} {...landmark}>
       <div className={`ui-page-shell__inner ui-page-shell__inner--${size}`}>{children}</div>
     </Tag>
   );

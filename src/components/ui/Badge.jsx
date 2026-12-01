@@ -9,3 +9,8 @@ export function Badge({ tone = 'neutral', icon, className, children, ...rest }) 
     </span>
   );
 }
+
+export function CountBadge({ count, className }) {
+  const classes = ['ui-count-badge', className].filter(Boolean).join(' ');
+  return <span className={classes} aria-hidden="true">{count > 99 ? '99+' : count}</span>;
+}

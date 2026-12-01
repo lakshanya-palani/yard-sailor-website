@@ -31,9 +31,19 @@ prints the local buyer and seller sign-in details. It uses ports 55481 for the
 API and 55482 for Postgres. The commands use pinned Supabase CLI 3.2.0 and Stripe
 CLI 1.55.15 packages through `npx`.
 
-In the **Yard Sailor sandbox** in Stripe, copy the existing test secret key
-(`sk_test_…`). Run the following in a private terminal. Paste the key only at the
-hidden prompt. The command prints the private file's path for the next step.
+With the **Yard Sailor sandbox** test secret key (`sk_test_…`) saved as
+`STRIPE_SECRET_KEY` in this checkout's `supabase/functions/.env`, run:
+
+```sh
+npm run stripe:local -- connect
+```
+
+Set the env file's permissions to `0600` with `chmod 600 supabase/functions/.env`.
+A file with `0400` permissions also works. The runner reads just the Stripe key
+from this file. Keep a private copy in each checkout where you run checkout.
+
+For a one-time run with the key stored outside the checkout, use the hidden
+prompt below. It prints the private file's path for the next step.
 
 ```bash
 bash <<'STRIPE_LOCAL'

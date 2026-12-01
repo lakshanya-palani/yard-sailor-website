@@ -2,28 +2,22 @@ import { FormGrid, FormSection } from "../layout/FormLayout";
 import { Field } from "../ui/Field";
 import { TextArea } from "../ui/TextArea";
 import { TextInput } from "../ui/TextInput";
-import { ImageUploader } from "./ImageUploader";
+import { ListingPhotoField } from "./ListingPhotoField";
 
 /**
  * Field groups shared by Post Yard Sale and Edit Yard Sale. Presentation only.
  * `values`: { title, description, address, startTime, endTime } (datetime-local strings)
- * `onChange(name, value)` uses those same keys; image props are passed to ImageUploader.
+ * `onChange(name, value)` uses those same keys; photo props come from useListingPhotos.
  */
-export function YardSaleFormFields({ values, onChange, images, maxImages = 8, onSelectImages, onRemoveImage }) {
+export function YardSaleFormFields({ values, onChange, photoField, requirePhoto }) {
   const text = (name) => (event) => onChange(name, event.target.value);
   const title = values.title || "";
   const description = values.description || "";
   return (
     <>
-      <FormSection
-        title="Photos"
-        aside={`${images.length}/${maxImages}`}
-        description={`Add up to ${maxImages} photos. Your first photo is the cover image.`}
-      >
-        <ImageUploader images={images} max={maxImages} onSelect={onSelectImages} onRemove={onRemoveImage} />
-      </FormSection>
+      <ListingPhotoField {...photoField} required={requirePhoto} />
 
-      <FormSection title="Details" description="Tell visitors what kind of sale it is and what they can find.">
+      <FormSection title="Details">
         <Field label="Title" required count={title.length} max={80}>
           <TextInput id="yard-sale-title" name="title" value={title} maxLength={80} onChange={text("title")} placeholder="Neighborhood garage sale" />
         </Field>
@@ -34,13 +28,13 @@ export function YardSaleFormFields({ values, onChange, images, maxImages = 8, on
             value={description}
             maxLength={1000}
             onChange={text("description")}
-            placeholder="Tell visitors what they can find..."
+            placeholder="What will be for sale?"
           />
         </Field>
       </FormSection>
 
-      <FormSection title="Where and when" description="Times use your device’s time zone. Sales are shown until the end time, and the status updates automatically.">
-        <Field label="Yard sale address" required hint="The address will be converted into a map location.">
+      <FormSection title="Where and when" description="Times use your device’s time zone.">
+        <Field label="Yard sale address" required hint="This address will appear on the listing.">
           <TextInput
             id="yard-sale-address"
             name="address"

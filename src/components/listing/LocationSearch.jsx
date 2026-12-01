@@ -39,9 +39,9 @@ export function LocationSearch({
           enterKeyHint="search"
         />
         <div className="listing-location-search__buttons">
-          <Button type="submit" variant="dark" loading={searching}>{searching ? "Searching…" : searchLabel}</Button>
+          <Button type="submit" variant="dark" loading={searching} disabled={locating}>{searching ? "Searching…" : searchLabel}</Button>
           {onUseLocation && (
-            <Button variant="secondary" icon={<LocateFixed size={18} />} loading={locating} onClick={onUseLocation}>
+            <Button variant="secondary" icon={<LocateFixed size={18} />} loading={locating} disabled={searching} onClick={onUseLocation}>
               {locating ? "Finding your location…" : "Use my location"}
             </Button>
           )}

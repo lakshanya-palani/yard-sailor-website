@@ -11,20 +11,25 @@ const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { au
 // An explicitly configured value replaces the bundled public origins entirely.
 const configuredOrigins = Deno.env.get('ALLOWED_ORIGINS');
 const candidateOrigins: unknown = configuredOrigins === undefined ? bundledOrigins : configuredOrigins.split(',');
-const origins: string[] = Array.isArray(candidateOrigins) && candidateOrigins.length > 0 && candidateOrigins.every(value => {
+function isHttpOrigin(value: unknown): value is string {
   if (typeof value !== 'string' || value.includes('*')) return false;
   try {
     const parsed = new URL(value);
     return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.origin === value;
   } catch { return false; }
-}) ? candidateOrigins : [];
+}
+const origins: string[] = Array.isArray(candidateOrigins) && candidateOrigins.length > 0 && candidateOrigins.every(isHttpOrigin) ? candidateOrigins : [];
+// Local runtimes may expose an internal SUPABASE_URL. Override only its public
+// origin; hosted projects keep the SDK-generated URL when this is unset.
+const configuredPublicOrigin = Deno.env.get('UPLOAD_PUBLIC_ORIGIN');
+const publicOriginValid = configuredPublicOrigin === undefined || isHttpOrigin(configuredPublicOrigin);
 Deno.serve(async req => {
   const origin = req.headers.get('origin') || '';
   const headers = { 'Access-Control-Allow-Origin':origins.includes(origin) ? origin : '', 'Vary':'Origin',
     'Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info, x-upload-kind',
     'Access-Control-Allow-Methods':'POST, OPTIONS', 'X-Content-Type-Options':'nosniff', 'Cache-Control':'no-store' };
   const respond = (status:number, error:string) => Response.json({error},{status,headers});
-  if (!origins.length) return respond(503,'Image uploads are not configured.');
+  if (!origins.length || !publicOriginValid) return respond(503,'Image uploads are not configured.');
   if (origin && !origins.includes(origin)) return respond(403,'Origin not allowed.');
   if (req.method === 'OPTIONS') return new Response(null,{status:204,headers});
   if (req.method !== 'POST') return respond(405,'Method not allowed.');
@@ -44,7 +49,8 @@ Deno.serve(async req => {
   const {error:uploadError} = await admin.storage.from('validated-images').upload(path,output,{contentType:'image/jpeg',cacheControl:'3600',upsert:false});
   if (uploadError) return respond(503,'Unable to store image. Please try again.');
   const {data:publicData} = admin.storage.from('validated-images').getPublicUrl(path);
-  const {error:recordError} = await admin.from('validated_uploads').insert({user_id:user.id,kind,path,url:publicData.publicUrl});
+  const publicUrl = configuredPublicOrigin === undefined ? publicData.publicUrl : `${configuredPublicOrigin}${new URL(publicData.publicUrl).pathname}`;
+  const {error:recordError} = await admin.from('validated_uploads').insert({user_id:user.id,kind,path,url:publicUrl});
   if (recordError) { await admin.storage.from('validated-images').remove([path]); return respond(503,'Unable to save image. Please try again.'); }
-  return Response.json({url:publicData.publicUrl},{headers});
+  return Response.json({url:publicUrl},{headers});
 });

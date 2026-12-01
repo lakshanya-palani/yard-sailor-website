@@ -1,4 +1,4 @@
-import SavedTabs from "../components/SavedTabs";
+import { AccountLayout } from "../components/layout/AccountLayout";
 import { useAsync } from "../hooks/useAsync";
 import { useEffect } from "react";
 import { supabase } from "../lib/supabase";
@@ -6,14 +6,14 @@ import { fetchProfilesByIds } from "../lib/profiles";
 import { useSaved } from "../context/SavedContext";
 import ShopProductCard from "../components/ShopProductCard";
 import SaveButton from "../components/SaveButton";
-import { PageShell } from "../components/layout/PageShell";
-import { PageHeader } from "../components/layout/PageHeader";
 import { CardGrid } from "../components/layout/CardGrid";
 import { Button } from "../components/ui/Button";
 import { FormAlert } from "../components/ui/FormAlert";
 import { StatusMessage } from "../components/ui/StatusMessage";
 import { ListingSkeletonGroup } from "../components/listing/ListingSkeleton";
 import "./Shop.css";
+
+const COLUMNS = { base: 2, md: 3, lg: 4 };
 
 export default function SavedItems() {
   const { userId } = useSaved();
@@ -46,50 +46,47 @@ function SavedItemsForUser() {
   const rows = saved?.rows || [];
   const sellers = saved?.sellers || {};
   const availability = saved?.availability || new Set();
-  const error = loadError ? "Unable to load saved items. Please retry." : "";
-
+  const error = loadError ? "Unable to load saved items." : idsError;
   const visible = rows.filter(row => ids.has(row.product_id));
+  const showSkeleton = !visible.length && ((loading && !saved) || idsLoading);
+
+  function retry() {
+    void refresh();
+    void reload();
+  }
 
   return (
-    <PageShell>
-      <PageHeader
-        title="Saved"
-        subtitle="Your favorite items and yard sale searches, all in one place."
-      />
-
-      <SavedTabs />
+    <AccountLayout title="Saved items">
       {actionError && <FormAlert>{actionError}</FormAlert>}
-      {loading || idsLoading ? (
-        <ListingSkeletonGroup count={6} label="Loading saved items…" />
-      ) : error || idsError ? (
+      {error && visible.length > 0 && <FormAlert onRetry={retry}>Unable to refresh saved items.</FormAlert>}
+      {showSkeleton ? (
+        <ListingSkeletonGroup columns={COLUMNS} className="saved-items-status" count={4} label="Loading saved items…" />
+      ) : error && !visible.length ? (
         <StatusMessage
           kind="error"
-          title={error || idsError}
-          onRetry={() => { refresh(); reload(); }}
+          title={error}
+          onRetry={retry}
           retryLabel="Retry"
         />
       ) : !visible.length ? (
         <StatusMessage
-          title="Nothing saved yet."
-          action={<Button to="/shop">Explore the Shop</Button>}
-        >
-          <p>Explore the Shop and save items you love.</p>
-        </StatusMessage>
+          title="No saved items yet."
+          action={<Button to="/shop">Browse the shop</Button>}
+        />
       ) : (
-        <CardGrid columns={{ base: 2, md: 3, lg: 4 }} className="saved-items-status">
+        <CardGrid columns={COLUMNS} className="saved-items-status">
           {visible.map(row => row.products ? (
             <ShopProductCard key={row.product_id} product={row.products} seller={sellers[row.products.user_id]} unavailable={availability.has(row.product_id)} />
           ) : (
             <article className="shop-card" key={row.product_id}>
               <div className="shop-card-info">
                 <h2>Item unavailable</h2>
-                <p>This listing is no longer accessible.</p>
                 <SaveButton productId={row.product_id} title="Unavailable item" detail />
               </div>
             </article>
           ))}
         </CardGrid>
       )}
-    </PageShell>
+    </AccountLayout>
   );
 }

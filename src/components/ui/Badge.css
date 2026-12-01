@@ -22,3 +22,20 @@
 .ui-badge--ended    { background: var(--color-border-subtle); color: var(--color-muted); }
 .ui-badge--danger   { background: var(--color-cream-light); border-color: var(--color-accent-strong); color: var(--color-accent-strong); }
 .ui-badge--info     { background: var(--color-ink); color: var(--color-on-dark); }
+
+.ui-count-badge {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-inline-size: 19px;
+  block-size: 19px;
+  padding-inline: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-strong);
+  color: var(--color-on-dark);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}

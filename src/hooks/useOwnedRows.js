@@ -6,7 +6,7 @@ import { useAsync } from "./useAsync";
  * Loads the signed-in user's rows from `table` (`select *` where `ownerColumn`
  * is the user's id, newest first) for the account "My …" lists.
  *
- * - No signed-in user: logs `ownerLog` and resolves to no rows (no error shown).
+ * - No signed-in user: resolves to no rows. An auth request failure exposes a retryable error.
  * - Query error: logs `rowsLog` and exposes it as `error` (call `reload` to retry).
  *
  * Returns { user, rows, loading, error, reload, setRows }.
@@ -14,10 +14,11 @@ import { useAsync } from "./useAsync";
 export function useOwnedRows({ table, ownerColumn, ownerLog = "Unable to load owner:", rowsLog = "Unable to load rows:" }) {
   const { data, error, loading, reload, setData } = useAsync(async () => {
     const { data: authData, error: authError } = await supabase.auth.getUser();
-    if (authError || !authData.user) {
+    if (authError) {
       console.error(ownerLog, authError);
-      return { user: null, rows: [] };
+      throw authError;
     }
+    if (!authData?.user) return { user: null, rows: [] };
 
     const { data: rows, error: rowsError } = await supabase
       .from(table)

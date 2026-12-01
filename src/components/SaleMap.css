@@ -6,6 +6,8 @@
   border-radius: var(--radius-lg);
 }
 
+.sale-map--unavailable { display: grid; place-items: center; background: var(--color-surface-wash); }
+
 .sale-map.homepage-sale-map {
   width: 100%;
   max-width: none;

@@ -1,5 +1,7 @@
 /* Account area: My Yard Sales, Account Settings, Help & Support. */
 
+.account-list-refresh-error { margin-bottom: 16px; }
+
 /* Help & Support cards */
 .account-card {
   display: flex;
@@ -16,6 +18,12 @@
 .account-card__text { margin: 0; line-height: 1.5; }
 .account-card__text--muted { color: var(--color-muted); }
 .account-card__action { margin-top: auto; }
+.help-questions { gap: 0; }
+.help-questions .account-card__title { margin-bottom: 10px; }
+.help-questions details { width: 100%; border-top: 1px solid var(--color-border-subtle); }
+.help-questions summary { cursor: pointer; min-height: 44px; padding: 13px 0; font-weight: 700; line-height: 1.35; }
+.help-questions p { margin: 0 0 14px; line-height: 1.5; }
+.help-questions a { color: inherit; text-underline-offset: 2px; }
 
 /* My Yard Sales: host-only description under the card meta */
 .account-sale-description {

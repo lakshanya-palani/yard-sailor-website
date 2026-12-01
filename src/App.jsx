@@ -4,6 +4,8 @@ const AuthCallback = lazy(() => import("./pages/AuthCallback"));
 const Orders = lazy(() => import("./pages/Orders"));
 const Accessibility = lazy(() => import("./pages/Accessibility"));
 import RouteAccessibility from "./components/RouteAccessibility";
+import RouteErrorBoundary from "./components/RouteErrorBoundary";
+import { PageSkeleton } from "./components/layout/PageSkeleton";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { CartProvider } from "./context/CartContext";
 import { ToastProvider } from "./components/ui/Toast";
@@ -49,7 +51,8 @@ function App() {
       <RouteAccessibility />
       <Navbar />
 
-      <Suspense fallback={<main className="route-loading"><p role="status">Loading page…</p></main>}>
+      <RouteErrorBoundary>
+      <Suspense fallback={<PageSkeleton />}>
       <Routes>
         <Route path="/auth/callback" element={<AuthCallback />} />
         <Route path="/orders" element={PAYMENTS_ENABLED ? <ProtectedRoute><Orders /></ProtectedRoute> : <PaymentsUnavailable />} />
@@ -127,6 +130,7 @@ function App() {
         <Route path="*" element={<NotFound />} />
       </Routes>
       </Suspense>
+      </RouteErrorBoundary>
 
       <Footer />
     </SavedProvider>

@@ -7,6 +7,7 @@ import { ListingCard } from "../components/listing/ListingCard";
 import { SaleStatusBadge } from "../components/listing/SaleStatusBadge";
 import { OwnerActions } from "../components/listing/OwnerActions";
 import { ListingSkeletonGroup } from "../components/listing/ListingSkeleton";
+import { FormAlert } from "../components/ui/FormAlert";
 import { StatusMessage } from "../components/ui/StatusMessage";
 import { Button } from "../components/ui/Button";
 import { useOwnedRows } from "../hooks/useOwnedRows";
@@ -14,6 +15,8 @@ import { useToast } from "../hooks/useToast";
 import { supabase } from "../lib/supabase";
 import { formatDateTime } from "../lib/format";
 import "./AccountPages.css";
+
+const COLUMNS = { base: 1, lg: 2 };
 
 function MyYardSales() {
   const { user } = useAuth();
@@ -50,24 +53,18 @@ function MyYardSalesForUser() {
     setSales((items) => items.map((item) => item.id === sale.id ? { ...item, status: "cancelled" } : item));
   }
 
+  const postYardSale = <Button to="/post-yard-sale">Post a yard sale</Button>;
   return (
-    <AccountLayout
-      title="My Yard Sale Listings"
-      subtitle="Manage the yard sale events you host."
-      actions={<Button to="/post-yard-sale">Post a Yard Sale</Button>}
-    >
-      {loading ? (
-        <ListingSkeletonGroup variant="row" count={3} seller={false} label="Loading your yard sales..." />
-      ) : error ? (
-        <StatusMessage kind="error" title="Your yard sales could not be loaded" onRetry={reload}>
-          <p>{error.message}</p>
-        </StatusMessage>
+    <AccountLayout title="My yard sales" actions={sales.length > 0 ? postYardSale : undefined}>
+      {error && user && <FormAlert className="account-list-refresh-error" onRetry={reload}>Unable to refresh your yard sales.</FormAlert>}
+      {loading && !user ? (
+        <ListingSkeletonGroup variant="row" columns={COLUMNS} count={2} lines={3} seller={false} actions label="Loading your yard sales…" />
+      ) : error && !user ? (
+        <StatusMessage kind="error" title="Unable to load your yard sales." onRetry={reload} />
       ) : sales.length === 0 ? (
-        <StatusMessage title="No yard sales yet">
-          <p>Your hosted yard sale events will appear here.</p>
-        </StatusMessage>
+        <StatusMessage title="No yard sales yet." action={postYardSale} />
       ) : (
-        <CardGrid columns={{ base: 1, lg: 2 }}>
+        <CardGrid columns={COLUMNS}>
           {sales.map((sale) => (
             // ListingCard directly (not SaleListingCard) so the host sees the full
             // address and description, which SaleListingCard can't show.

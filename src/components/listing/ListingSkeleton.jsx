@@ -1,3 +1,4 @@
+import { CardGrid } from "../layout/CardGrid";
 import { Skeleton } from "../ui/Skeleton";
 import "./ListingCard.css";
 
@@ -5,7 +6,7 @@ import "./ListingCard.css";
  * Placeholder built on the ListingCard frame (same classes), so grid/row/compact
  * dimensions match the real card. Decorative: aria-hidden.
  */
-export function ListingSkeleton({ variant = "grid", imageRatio = "1/1", seller = variant !== "compact", lines = 1 }) {
+export function ListingSkeleton({ variant = "grid", imageRatio = "1/1", seller = variant !== "compact", lines = 1, actions = false }) {
   const isRow = variant === "row";
   return (
     <div className={`listing-card listing-card--${variant} listing-skeleton`} aria-hidden="true">
@@ -23,20 +24,37 @@ export function ListingSkeleton({ variant = "grid", imageRatio = "1/1", seller =
           </div>
         )}
       </div>
+      {actions && (
+        <div className="listing-card__actions">
+          <Skeleton width={104} height="var(--control-height-sm)" radius="var(--radius-md)" />
+          <Skeleton width={120} height="var(--control-height-sm)" radius="var(--radius-md)" />
+        </div>
+      )}
     </div>
   );
 }
 
 /**
- * `count` skeletons with one loading announcement. Defaults to the CardGrid class for grid
- * (pass the real grid's className to match), or a stacked list for row.
+ * Announces loading once. Pass the real CardGrid's columns to match its breakpoints,
+ * or omit columns to use the default grid or stacked row layout.
  */
-export function ListingSkeletonGroup({ variant = "grid", count = 4, className, label = "Loading…", ...cardProps }) {
+export function ListingSkeletonGroup({ variant = "grid", count = 4, className, columns, label = "Loading…", ...cardProps }) {
+  const announcement = <span className="sr-only">{label}</span>;
+  const cards = Array.from({ length: count }, (_, i) => <ListingSkeleton key={i} variant={variant} {...cardProps} />);
+  if (columns != null) {
+    return (
+      <div role="status">
+        {announcement}
+        <CardGrid columns={columns} className={className}>{cards}</CardGrid>
+      </div>
+    );
+  }
+
   const classes = [variant === "row" ? "listing-skeleton-group listing-skeleton-group--row" : "ui-card-grid", className].filter(Boolean).join(" ");
   return (
-    <div className={classes} role="status" aria-busy="true">
-      <span className="sr-only">{label}</span>
-      {Array.from({ length: count }, (_, i) => <ListingSkeleton key={i} variant={variant} {...cardProps} />)}
+    <div className={classes} role="status">
+      {announcement}
+      {cards}
     </div>
   );
 }

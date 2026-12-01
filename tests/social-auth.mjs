@@ -13,13 +13,15 @@ assert.equal(readReturn(storage),'/products/sample?from=cart');pass('intended pr
 await startSocial(client,'google','/',{origin:'http://localhost:5173',storage,supabaseUrl,publicKey:'public-placeholder',fetcher:async()=>{throw new Error('Google must not wait for settings');}});pass('Google starts without a settings network request');
 await assert.rejects(startSocial(client,'facebook','/',{origin:'http://localhost:5173',storage,supabaseUrl,publicKey:'public-placeholder',fetcher:async()=>Response.json({external:{facebook:false}})}),/not configured/);pass('disabled Facebook handled before navigation');
 saveReturn(storage,'/products/sample?from=cart');
-for(const value of ['//evil.example','/\\evil.example','https://evil.example','/auth/callback?code=bad','/login','/register'])assert.equal(returnPath(value),'/');pass('external/looping redirects rejected');
+for(const value of ['//evil.example','/\\evil.example','https://evil.example','/auth/callback?code=bad','/login','/register','/LOGIN','/shop/../login','/%72egister'])assert.equal(returnPath(value),'/');pass('external and normalized auth redirects rejected');
 let exchanges=0,verifies=0;
 const callbackClient={auth:{exchangeCodeForSession:async code=>{exchanges++;assert.equal(code,'fixture-code');return {data:{session:{user:{id:'user'}}}};},getUser:async()=>{verifies++;return {data:{user:{id:'user'}}};}},from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:{username:'sailor'}})})})})};
 const result=await completeCallback(callbackClient,'http://localhost:5173/auth/callback?code=fixture-code',storage);assert.equal(result.userId,'user');assert.equal(result.redirect,'/products/sample?from=cart');assert.equal(verifies,1);pass('callback exchanges code and verifies restored user');
 assert.equal(await profileDestination(callbackClient,'user',result.redirect),result.redirect);pass('existing profile returns to intended page without writes');
 callbackClient.from=()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:null})})})});
 assert.equal(await profileDestination(callbackClient,'user','/cart'),'/profile/setup?redirect=%2Fcart');pass('new social user uses existing profile setup');
+callbackClient.from=()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:null,error:{code:'503'}})})})});
+await assert.rejects(profileDestination(callbackClient,'user','/cart'),/profile could not be loaded/);pass('profile lookup errors cannot become profile setup');
 await assert.rejects(completeCallback(callbackClient,'http://localhost:5173/auth/callback?error=access_denied',storage),/cancelled/);assert.equal(exchanges,1);pass('cancelled callback cannot accept old session');
 await assert.rejects(completeCallback(callbackClient,'http://localhost:5173/auth/callback',storage),/incomplete/);pass('missing callback code rejected');
 callbackClient.auth.exchangeCodeForSession=async()=>({data:{session:null},error:{}});

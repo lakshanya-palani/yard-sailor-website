@@ -37,7 +37,9 @@ async function optimizeImage(file) {
   }
 }
 
-export async function uploadImage(file, kind) {
+export async function uploadImage(file, kind, expectedOwnerId) {
+  const sessionChanged = 'Your session has changed. Please log in again before uploading.';
+  if (!expectedOwnerId) throw new Error(sessionChanged);
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
       file.size > 5 * 1024 * 1024 || !file.size) {
     throw new Error('Choose a JPEG, PNG, or WebP image no larger than 5 MB.');
@@ -47,15 +49,27 @@ export async function uploadImage(file, kind) {
 
   try {
     uploadFile = await optimizeImage(file);
-  } catch (error) {
-    console.warn('Image optimization failed; using original:', error);
+  } catch {
+    console.warn('Image optimization failed; using original.');
   }
+
+  // Processing can outlive the editor's account. Resolve and verify the session
+  // afterwards, then pin its token so the SDK cannot use a later account's token.
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  const session = sessionData?.session;
+  if (sessionError || !session?.access_token || session.user?.id !== expectedOwnerId) {
+    throw new Error(sessionChanged);
+  }
+  const token = session.access_token;
+  const { data: authData, error: authError } = await supabase.auth.getUser(token);
+  if (authError || authData?.user?.id !== expectedOwnerId) throw new Error(sessionChanged);
 
   const { data, error } = await supabase.functions.invoke(
     'secure-image-upload',
     {
       body: uploadFile,
       headers: {
+        Authorization: `Bearer ${token}`,
         'Content-Type': uploadFile.type,
         'x-upload-kind': kind
       }

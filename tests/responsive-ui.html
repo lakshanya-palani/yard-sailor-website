@@ -13,7 +13,9 @@
   const params = new URLSearchParams(location.search);
   const frame = document.querySelector('iframe');
   const report = document.querySelector('#report');
-  const routes = params.has('route') ? [params.get('route')] : ['/', '/shop', '/find-yard-sale', '/about', '/login', '/register', '/contact', '/privacy', '/accessibility', '/help', '/products/6a8fe163-e17b-48af-bfd8-e137aaece1aa', '/yard-sale/missing', '/unknown'];
+  const publicRoutes = ['/', '/shop', '/find-yard-sale', '/about', '/login', '/register', '/auth/callback', '/contact', '/privacy', '/accessibility', '/help', '/products/6a8fe163-e17b-48af-bfd8-e137aaece1aa', '/products/missing', '/yard-sale/missing', '/sales/missing', '/unknown'];
+  const accountRoutes = ['/profile', '/profile/setup', '/my-postings', '/my-yard-sales', '/saved', '/saved-searches', '/messages', '/cart', '/settings', '/post-sale', '/post-yard-sale', '/orders', '/checkout'];
+  const routes = params.has('route') ? [params.get('route')] : params.get('scope') === 'account' ? accountRoutes : publicRoutes;
   const widths = params.has('width') ? [Number(params.get('width'))] : [375, 1280];
   const results = [];
   for (const width of widths) for (const route of routes) {
@@ -28,10 +30,24 @@
     const overflow = doc.documentElement.scrollWidth > width;
     const missingLabels = Array.from(doc.querySelectorAll('main input:not([type=hidden]), main textarea, main [role=combobox]')).filter(input => !input.labels?.length && !input.getAttribute('aria-label') && !input.getAttribute('aria-labelledby')).map(input => input.outerHTML.slice(0, 160));
     const badDescriptions = Array.from(doc.querySelectorAll('[aria-describedby]')).flatMap(element => element.getAttribute('aria-describedby').split(/\s+/).filter(id => !doc.getElementById(id)));
-    const result = { route, width: frame.contentWindow.innerWidth, main: doc.querySelectorAll('main').length, overflow, missingLabels, badDescriptions, heading: main?.querySelector('h1')?.textContent || null };
+    const result = {
+      route,
+      pathname: frame.contentWindow.location.pathname,
+      width: frame.contentWindow.innerWidth,
+      main: doc.querySelectorAll('main').length,
+      skipTarget: main?.id === 'main-content' && main.tabIndex === -1,
+      overflow,
+      missingLabels,
+      badDescriptions,
+      heading: main?.querySelector('h1')?.textContent || null,
+      routeError: Boolean(main?.querySelector('[role="alert"] h1')),
+    };
     results.push(result);
     report.textContent = JSON.stringify(results, null, 2);
   }
-  document.title = results.every(result => result.main === 1 && !result.overflow && !result.missingLabels.length && !result.badDescriptions.length) ? 'Responsive UI checks passed' : 'Responsive UI checks failed';
+  const passed = results.every(result => result.pathname === new URL(result.route, location.href).pathname
+    && result.main === 1 && result.skipTarget && result.heading && !result.routeError
+    && !result.overflow && !result.missingLabels.length && !result.badDescriptions.length);
+  document.title = passed ? 'Responsive UI checks passed' : 'Responsive UI checks failed';
 </script>
 </html>

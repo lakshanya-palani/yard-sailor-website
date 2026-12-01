@@ -19,6 +19,10 @@
   .ui-skeleton { animation: none; background-image: none; }
 }
 
+.ui-page-skeleton { min-height: 100vh; }
+.ui-page-skeleton__content { display: grid; gap: 12px; }
+.ui-page-skeleton__body { margin-top: 16px; }
+
 /* Matches the real listing cards: surface, radius-lg, square media, 14px padding */
 .ui-skeleton-card {
   overflow: hidden;

@@ -1,58 +1,39 @@
-
-/* Shared Advertisement Layout */
-
-.advertisement-layout {display: grid; grid-template-columns: 160px minmax(0, 1fr) 160px; grid-template-areas: "left main right"; gap: 24px; width: min(1600px, calc(100% - 48px)); margin: 0 auto; align-items: start;}
-.advertisement-main {grid-area: main; min-width: 0;}
-.advertisement-left {grid-area: left;}
-.advertisement-right {grid-area: right;}
-
-/* Advertisement columns */
-
-.advertisement-sidebar {display: flex; flex-direction: column; padding-top: 48px; min-width: 0;}
-.advertisement-label {display: block; font-size: 10px; font-weight: 700; letter-spacing: 1px; color: var(--color-muted); margin-bottom: 10px; text-align: center;}
-.advertisement-placeholder {display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; min-height: 600px; padding: 12px; box-sizing: border-box; border: 2px dashed var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-wash); color: var(--color-ink);}
-.advertisement-placeholder span {font-size: 14px; font-weight: 700;}
-.advertisement-placeholder small {font-size: 12px; line-height: 1.5; color: var(--color-muted);}
-
-/* Smaller desktop screens */
-
-@media (max-width: 1300px) {
-  .advertisement-layout {grid-template-columns: 120px minmax(0, 1fr) 120px; gap: 18px;}
-  .advertisement-label {font-size: 9px; letter-spacing: 0;}
+.advertisement-layout {
+  width: min(1600px, calc(100% - 48px));
+  margin-inline: auto;
 }
 
-/* Tablet */
-
-@media (max-width: 1100px) {
-  .advertisement-layout {grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "main main" "left right";}
-  .advertisement-sidebar {padding-top: 0; padding-bottom: 40px;}
-  .advertisement-placeholder {min-height: 180px;}
-}
-
-/* Mobile */
+.advertisement-main { min-width: 0; }
+.advertisement-sidebar { display: none; }
 
 @media (max-width: 640px) {
-  .advertisement-layout {width: calc(100% - 32px); grid-template-columns: minmax(0, 1fr); grid-template-areas: "main" "left" "right";}
+  .advertisement-layout { width: calc(100% - 32px); }
 }
 
-/* Sticky desktop advertisement columns */
-@media (min-width: 1101px) {
-  .advertisement-sidebar {position: sticky; top: 100px; align-self: start;}
-  .advertisement-placeholder {min-height: 0; height: min(600px, calc(100vh - 180px));}
-}
+@media (min-width: 1440px) {
+  .advertisement-layout {
+    display: grid;
+    grid-template-columns: 100px minmax(0, 1fr) 100px;
+    grid-template-areas: "left main right";
+    align-items: start;
+    gap: 24px;
+  }
 
-/* Narrow advertisement columns */
-@media (min-width: 1301px) {
-  .advertisement-layout {grid-template-columns: 100px minmax(0, 1fr) 100px;}
-}
+  .advertisement-main { grid-area: main; }
+  .advertisement-left { grid-area: left; }
+  .advertisement-right { grid-area: right; }
 
-@media (min-width: 1101px) and (max-width: 1300px) {
-  .advertisement-layout {grid-template-columns: 80px minmax(0, 1fr) 80px;}
-}
-
-@media (min-width: 1101px) {
-  .advertisement-placeholder {padding: 6px; overflow-wrap: anywhere;}
-  .advertisement-placeholder span {font-size: 12px;}
-  .advertisement-placeholder small {display: none;}
-  .advertisement-label {font-size: 8px; letter-spacing: 0;}
+  .advertisement-sidebar {
+    position: sticky;
+    top: 100px;
+    display: grid;
+    place-items: center;
+    height: min(480px, calc(100dvh - 140px));
+    margin-top: 48px;
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-wash);
+    color: var(--color-muted);
+    font-size: 12px;
+  }
 }

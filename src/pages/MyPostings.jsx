@@ -5,11 +5,15 @@ import { CardGrid } from "../components/layout/CardGrid";
 import { ProductCard } from "../components/listing/ProductCard";
 import { OwnerActions } from "../components/listing/OwnerActions";
 import { ListingSkeletonGroup } from "../components/listing/ListingSkeleton";
+import { FormAlert } from "../components/ui/FormAlert";
 import { StatusMessage } from "../components/ui/StatusMessage";
 import { Button } from "../components/ui/Button";
 import { useOwnedRows } from "../hooks/useOwnedRows";
 import { useToast } from "../hooks/useToast";
 import { cancelProductPosting } from "../lib/productActions";
+import "./AccountPages.css";
+
+const COLUMNS = 3;
 
 function MyPostings() {
   const { user } = useAuth();
@@ -42,23 +46,18 @@ function MyPostingsForUser() {
     setProducts((items) => items.filter((item) => item.id !== product.id));
   }
 
+  const postItem = <Button to="/post-sale">Post an item</Button>;
   return (
-    <AccountLayout title="My Postings" subtitle="Manage the individual marketplace items you have posted.">
-      {loading ? (
-        <ListingSkeletonGroup count={3} seller={false} label="Loading your postings..." />
-      ) : error ? (
-        <StatusMessage kind="error" title="Your postings could not be loaded" onRetry={reload}>
-          <p>{error.message}</p>
-        </StatusMessage>
+    <AccountLayout title="My listings" actions={products.length > 0 ? postItem : undefined}>
+      {error && user && <FormAlert className="account-list-refresh-error" onRetry={reload}>Unable to refresh your listings.</FormAlert>}
+      {loading && !user ? (
+        <ListingSkeletonGroup columns={COLUMNS} count={3} seller={false} actions label="Loading your listings…" />
+      ) : error && !user ? (
+        <StatusMessage kind="error" title="Unable to load your listings." onRetry={reload} />
       ) : products.length === 0 ? (
-        <StatusMessage
-          title="No postings yet"
-          action={<Button to="/post-sale">Post an Item</Button>}
-        >
-          <p>Your marketplace products will appear here.</p>
-        </StatusMessage>
+        <StatusMessage title="No listings yet." action={postItem} />
       ) : (
-        <CardGrid columns={3}>
+        <CardGrid columns={COLUMNS}>
           {products.map((product) => (
             <ProductCard
               key={product.id}

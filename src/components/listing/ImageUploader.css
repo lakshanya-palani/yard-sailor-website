@@ -79,8 +79,6 @@
 }
 
 .listing-uploader__add-label { font-size: 15px; font-weight: 700; }
-.listing-uploader__add-hint { color: var(--color-muted); font-size: 13px; }
-
 .listing-uploader__input {
   position: absolute;
   width: 1px;

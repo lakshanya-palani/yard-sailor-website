@@ -1,144 +1,163 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Bell } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { useAsync } from "../hooks/useAsync";
+import { useDismissable } from "../hooks/useDismissable";
+import { formatDateTime } from "../lib/format";
 import { supabase } from "../lib/supabase";
+import { loadYardSaleNotifications, UNREAD_PAGE_SIZE } from "../lib/yardSaleNotifications";
+import { Button } from "./ui/Button";
+import { CountBadge } from "./ui/Badge";
+import { IconButton } from "./ui/IconButton";
+import { StatusMessage } from "./ui/StatusMessage";
 import "./NotificationBell.css";
 
-function NotificationBell({ userId }) {
-  const navigate = useNavigate();
-  const [notifications, setNotifications] = useState([]);
-  const [open, setOpen] = useState(false);
-  const [error, setError] = useState("");
+export default function NotificationBell({ userId }) {
+  return userId ? <NotificationsForUser key={userId} userId={userId} /> : null;
+}
 
-  
+function NotificationsForUser({ userId }) {
+  const location = useLocation();
+  const panelId = useId();
+  const wrapperRef = useRef(null);
+  const triggerRef = useRef(null);
+  const activeRef = useRef(false);
+  const [openKey, setOpenKey] = useState(null);
+  const [page, setPage] = useState(0);
+  const [readError, setReadError] = useState(false);
+  const open = openKey === location.key;
+
+  const { data, error, loading, reload } = useAsync(
+    () => loadYardSaleNotifications(supabase, userId, page), [userId, page],
+  );
+
+  useLayoutEffect(() => {
+    activeRef.current = true;
+    return () => { activeRef.current = false; };
+  }, []);
+
   useEffect(() => {
-    let active = true;
-
-    setNotifications([]);
-    setOpen(false);
-    setError("");
-
-    if (!userId) return;
-
-    async function loadNotifications() {
-      const { data, error: loadError } = await supabase
-        .from("yard_sale_notifications")
-        .select(`
-          id,
-          sale_id,
-          created_at,
-          read_at,
-          sales (
-            title,
-            start_time
-          )
-        `)
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false })
-        .limit(20);
-
-      if (!active) return;
-
-      if (loadError) {
-        console.error("Unable to load notifications:", loadError);
-        setError("Unable to load notifications.");
-      } else {
-        setNotifications(data || []);
-        setError("");
-      }
+    function refreshWhenVisible() {
+      if (document.visibilityState === "visible") void reload();
     }
 
-    function refreshNotifications() {
-      if (document.visibilityState === "visible") {
-          void loadNotifications();
-      }
-    }
-
-    void loadNotifications();
-
-    const interval = setInterval(refreshNotifications, 60000);
-
-    document.addEventListener("visibilitychange", refreshNotifications);
-
+    const interval = window.setInterval(refreshWhenVisible, 60000);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => {
-      active = false;
-      clearInterval(interval);
-      document.removeEventListener("visibilitychange", refreshNotifications);
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
-  }, [userId]);
+  }, [reload]);
 
+  useDismissable(wrapperRef, open, reason => {
+    setOpenKey(null);
+    if (reason === "escape") triggerRef.current?.focus();
+  });
 
-  const unreadCount = notifications.filter(item => !item.read_at).length;
+  const unreadCount = data?.unreadCount ?? 0;
+  const pageCount = Math.ceil(unreadCount / UNREAD_PAGE_SIZE);
 
-  async function openNotification(item) {
-    setError("");
+  function showPage(index) {
+    if (index === page) void reload();
+    else setPage(index);
+  }
 
-    if (!item.read_at) {
-      const { error: updateError } = await supabase
+  async function markAsRead(item) {
+    const readAt = new Date().toISOString();
+    try {
+      const { error } = await supabase
         .from("yard_sale_notifications")
-        .update({ read_at: new Date().toISOString() })
+        .update({ read_at: readAt })
         .eq("id", item.id)
-        .eq("user_id", userId);
+        .eq("user_id", userId)
+        .is("read_at", null);
+      if (error) throw error;
+      if (!activeRef.current) return;
 
-      if (updateError) {
-        console.error("Unable to mark notification as read:", updateError);
-        setError("Unable to mark notification as read.");
-      } else {
-        setNotifications(current =>
-          current.map(notification =>
-            notification.id === item.id
-              ? { ...notification, read_at: new Date().toISOString() }
-              : notification
-          )
-        );
-      }
+      setReadError(false);
+      void reload();
+    } catch {
+      if (activeRef.current) setReadError(true);
     }
+  }
 
-    setOpen(false);
-    navigate(`/sales/${item.sale_id}`);
+  function followNotification(event, item) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    setOpenKey(null);
+    if (!item.read_at) void markAsRead(item);
   }
 
   return (
-    <div className="notification-bell">
-      <button
-        type="button"
+    <div className="notification-bell" ref={wrapperRef}>
+      <IconButton
+        ref={triggerRef}
         className="notification-bell-trigger"
-        aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`}
+        variant="dark"
+        label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}
+        aria-controls={panelId}
         aria-expanded={open}
-        onClick={() => setOpen(current => !current)}
+        onClick={() => {
+          setOpenKey(open ? null : location.key);
+          if (!open) showPage(0);
+        }}
       >
-        <Bell size={22} strokeWidth={2} />
-        {unreadCount > 0 && (
-          <span className="notification-bell-count">{unreadCount}</span>
+        <Bell />
+        {unreadCount > 0 && <CountBadge count={unreadCount} className="notification-bell-count" />}
+      </IconButton>
+
+      <section className="notification-dropdown" id={panelId} aria-labelledby={`${panelId}-title`} hidden={!open}>
+        {open && (
+          <>
+            <h2 id={`${panelId}-title`}>Notifications</h2>
+            {loading && !data && <StatusMessage compact kind="loading" title="Loading notifications…" />}
+            {error && <StatusMessage compact kind="error" title="Unable to load notifications." onRetry={reload} />}
+            {readError && <StatusMessage compact kind="error" title="Unable to mark a notification as read." />}
+            {data && !error && !data.unread.length && !data.recent.length && <StatusMessage compact title="No notifications yet." />}
+            {data?.unread.length > 0 && (
+              <div>
+                <h3>Unread</h3>
+                <NotificationList items={data.unread} onFollow={followNotification} />
+                {pageCount > 1 && (
+                  <div className="notification-page">
+                    <Button size="sm" variant="secondary" aria-label="Previous unread page" disabled={loading || data.page === 0} onClick={() => showPage(data.page - 1)}>
+                      Previous
+                    </Button>
+                    <span role="status">{data.page + 1} of {pageCount}</span>
+                    <Button size="sm" variant="secondary" aria-label="Next unread page" disabled={loading || data.page + 1 >= pageCount} onClick={() => showPage(data.page + 1)}>
+                      Next
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+            {data?.recent.length > 0 && (
+              <div>
+                <h3>Recently read</h3>
+                <NotificationList items={data.recent} onFollow={followNotification} />
+              </div>
+            )}
+          </>
         )}
-      </button>
-
-      {open && (
-        <div className="notification-dropdown">
-          <h3>Notifications</h3>
-
-          {error ? (
-            <p role="alert">{error}</p>
-          ) : notifications.length === 0 ? (
-            <p>No notifications yet.</p>
-          ) : (
-            notifications.map(item => (
-              <button
-                type="button"
-                className={`notification-item ${item.read_at ? "is-read" : "is-unread"}`}
-                key={item.id}
-                onClick={() => openNotification(item)}
-              >
-                <strong>{item.sales?.title || "New Yard Sale"}</strong>
-                <span>New yard sale matching your saved search!</span>
-                <small>{new Date(item.created_at).toLocaleString()}</small>
-              </button>
-            ))
-          )}
-        </div>
-      )}
+      </section>
     </div>
   );
 }
 
-export default NotificationBell;
+function NotificationList({ items, onFollow }) {
+  return (
+    <ul className="notification-list">
+      {items.map(item => (
+        <li key={item.id}>
+          <Link
+            to={`/yard-sale/${item.sale_id}`}
+            className={`notification-item${item.read_at ? "" : " is-unread"}`}
+            onClick={event => onFollow(event, item)}
+          >
+            <strong>{item.sales?.title || "New yard sale"}</strong>
+            <time dateTime={item.created_at}>{formatDateTime(item.created_at)}</time>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}

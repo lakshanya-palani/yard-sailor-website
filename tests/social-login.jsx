@@ -1,7 +1,9 @@
 // Browser regression harness: no real OAuth navigation or account writes.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import SocialLogin from '../src/components/SocialLogin';
+import Login from '../src/pages/Login';
 import { supabase } from '../src/lib/supabase';
 
 const report = document.querySelector('#report');
@@ -39,6 +41,10 @@ supabase.auth.signInWithOAuth = async () => {
 function navigate() {
   if (failNavigation) throw new Error('Navigation failed. Please retry.');
   navigations++;
+}
+export function PasswordDestination() {
+  const { pathname, search, hash } = useLocation();
+  return <p id="password-destination">{pathname}{search}{hash}</p>;
 }
 const root = createRoot(document.querySelector('#test-root'));
 root.render(<StrictMode><SocialLogin navigate={navigate} onBusy={value => busyEvents.push(value)} /></StrictMode>);
@@ -80,6 +86,63 @@ try {
   finishOAuth();
   await wait(() => document.querySelector('[role="alert"]')?.textContent.includes('Navigation failed'));
   check(!google.disabled && busyEvents.at(-1) === false, 'failed navigation unlocks sign-in for retry');
+  let passwordAttempts = 0, profileUnavailable = true;
+  const user = { id: 'password-fixture-user' };
+  const profileChecks = [];
+  supabase.auth.signInWithPassword = async () => {
+    passwordAttempts++;
+    return { data: { user }, error: null };
+  };
+  supabase.auth.getSession = async () => ({ data: { session: { user } }, error: null });
+  supabase.from = table => ({
+    select: fields => ({
+      eq: (column, id) => ({
+        maybeSingle: async () => {
+          profileChecks.push({ table, fields, column, id });
+          return profileUnavailable ? { data: null, error: { code: '503' } } : { data: { username: 'fixture' }, error: null };
+        },
+      }),
+    }),
+  });
+  function mountPassword(path, requestedPath) {
+    root.render(
+      <MemoryRouter key={path} initialEntries={[path]}>
+        <Routes>
+          <Route path="/login" element={<Login requestedPath={requestedPath} />} />
+          <Route path="*" element={<PasswordDestination />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  }
+  async function submitPassword() {
+    await wait(() => document.querySelector('.auth-form'));
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    for (const [name, value] of [['email', 'fixture@example.test'], ['password', 'synthetic-password']]) {
+      const input = document.querySelector(`.auth-form [name=${name}]`);
+      setValue.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    document.querySelector('.auth-form').requestSubmit();
+  }
+  const intended = '/my-postings?sort=latest#recent';
+  mountPassword('/login?redirect=%2Fregister', intended);
+  await submitPassword();
+  await wait(() => document.querySelector('[role="alert"]')?.textContent.includes('load your profile'));
+  check(!document.querySelector('.auth-form') && !document.querySelector('#password-destination')
+    && document.activeElement === document.querySelector('[role="alert"] button'),
+  'a profile query failure focuses the retry action without sending the user to setup');
+  profileUnavailable = false;
+  document.querySelector('[role="alert"] button').click();
+  await wait(() => document.querySelector('#password-destination')?.textContent === intended);
+  check(passwordAttempts === 1 && profileChecks.length === 2
+    && profileChecks.every(({ table, fields, column, id }) => table === 'profiles' && fields === 'username' && column === 'id' && id === user.id),
+    'retry checks only the profile and continues to the intended page');
+
+  mountPassword('/login?redirect=%2FLOGIN');
+  await submitPassword();
+  await wait(() => document.querySelector('#password-destination')?.textContent === '/');
+  check(passwordAttempts === 2, 'an auth return link cannot loop password sign-in back to the login page');
+
   document.title = 'Social login checks passed';
 } catch (error) {
   report.textContent += `\nFAIL ${error.message}`;

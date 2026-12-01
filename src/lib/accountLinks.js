@@ -1,20 +1,20 @@
-import { Heart, LifeBuoy, MessageSquare, Package, Receipt, Settings, Store, UserRound } from 'lucide-react';
+import { Bookmark, Heart, LifeBuoy, MessageSquare, Package, Receipt, Settings, Store, UserRound } from 'lucide-react';
 import { PAYMENTS_ENABLED } from './features';
 
 /**
- * Account destinations, in the order of the Navbar profile menu. Labels match
- * that menu. `feature` names a flag in FEATURE_FLAGS; the link is hidden while
- * the flag is off (Orders only exists when payments are enabled).
+ * Destinations shared by the profile menu and account pages. Orders is
+ * available only when payments are enabled.
  */
 export const ACCOUNT_LINKS = [
-  { to: '/profile', label: 'Edit Profile', icon: UserRound },
-  { to: '/my-postings', label: 'My Postings', icon: Package },
-  { to: '/my-yard-sales', label: 'My Yard Sale Listings', icon: Store },
+  { to: '/profile', label: 'Profile', icon: UserRound },
+  { to: '/my-postings', label: 'My listings', icon: Package },
+  { to: '/my-yard-sales', label: 'My yard sales', icon: Store },
   { to: '/orders', label: 'Orders', icon: Receipt, feature: 'payments' },
-  { to: '/messages', label: 'Direct Messages', icon: MessageSquare },
-  { to: '/saved', label: 'Saved Items', icon: Heart },
-  { to: '/settings', label: 'Account Settings', icon: Settings },
-  { to: '/help', label: 'Help & Support', icon: LifeBuoy },
+  { to: '/messages', label: 'Messages', icon: MessageSquare },
+  { to: '/saved', label: 'Saved items', icon: Heart },
+  { to: '/saved-searches', label: 'Saved searches', icon: Bookmark },
+  { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/help', label: 'Help', icon: LifeBuoy },
 ];
 
 export const FEATURE_FLAGS = { payments: PAYMENTS_ENABLED };

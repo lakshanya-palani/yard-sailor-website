@@ -22,8 +22,10 @@
 .about-hero-card figcaption { display: inline-block; margin-bottom: 10px; padding: 6px 11px; border-radius: var(--radius-pill); background: var(--color-ink); color: var(--color-cream); font-size: 13px; font-weight: 700; letter-spacing: .3px; }
 
 /* Sections */
-[data-reveal] { opacity: 0; transform: translateY(20px); transition: opacity .6s ease, transform .6s ease; }
-[data-reveal].is-visible { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .has-reveals [data-reveal] { transition: opacity var(--dur-slow) ease, transform var(--dur-slow) ease; }
+  .has-reveals [data-reveal]:not(.is-visible):not(:focus-within) { opacity: 0; transform: translateY(20px); }
+}
 
 /* Feature rows: copy beside a real slice of the site */
 .about-features-title { margin-block: clamp(48px, 7vw, 84px) 0; }
@@ -118,8 +120,4 @@
   .about-cta .sailing-section { height: 280px; }
   .about-cta-copy { position: relative; margin-top: -16px; padding-top: 34px; background: var(--color-ink); }
   .about-cta-copy p { font-size: 17px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  [data-reveal] { opacity: 1; transform: none; }
 }

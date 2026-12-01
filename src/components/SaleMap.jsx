@@ -1,21 +1,51 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
-import { supabase } from "../lib/supabase";
-import { calculateDistanceMiles, getPublicLocation, hasValidCoordinates, requestUserLocation } from "../utils/location";
+import { calculateDistanceMiles, getPublicLocation, hasValidCoordinates } from "../utils/location";
 import { formatDistance, formatSaleStart } from "../lib/format";
 import "./SaleMap.css";
-import { getSaleStatus, saleStatusLabel } from "../utils/saleTime";
+import { saleStatusLabel } from "../utils/saleTime";
 import useSaleClock from "../utils/useSaleClock";
+import { StatusMessage } from "./ui/StatusMessage";
 
 mapboxgl.accessToken = import.meta.env.VITE_MAPBOX_TOKEN;
 
+function createPopupContent({ imageUrl, status, title, distance, location, start, description }, onOpen) {
+  const content = document.createElement("div");
+  content.className = "yard-sale-popup";
+
+  function append(tag, className, text) {
+    const element = document.createElement(tag);
+    element.className = className;
+    if (text) element.textContent = text;
+    content.appendChild(element);
+    return element;
+  }
+
+  if (imageUrl) {
+    const image = append("img", "yard-sale-popup__img");
+    image.src = imageUrl;
+    image.alt = "";
+  }
+  if (status) append("span", "yard-sale-popup__status", status);
+  append("strong", "yard-sale-popup__title", title);
+  if (distance) append("span", "yard-sale-popup__meta yard-sale-popup__distance", distance);
+  if (location) append("span", "yard-sale-popup__meta", location);
+  if (start) append("span", "yard-sale-popup__meta", start);
+  if (description) append("p", "yard-sale-popup__description", description);
+  const button = append("button", "yard-sale-popup__button", "View yard sale");
+  button.type = "button";
+  button.addEventListener("click", onOpen);
+  return content;
+}
+
 function SaleMap({
-  sales: providedSales,
+  sales,
   selectedSaleId = null,
   selectionRequest = 0,
   onSelectSale,
+  onUnavailable,
   center = null,
   className = "",
 }) {
@@ -24,109 +54,120 @@ function SaleMap({
   const markersRef = useRef(new Map());
   const fittedRef = useRef(false);
   const navigate = useNavigate();
-  const [loadedSales, setLoadedSales] = useState([]);
-  const now = useSaleClock(providedSales ?? loadedSales);
-  const [userLocation, setUserLocation] = useState(null);
+  const [unavailable, setUnavailable] = useState(false);
+  const now = useSaleClock();
+  const openSale = useEffectEvent(id => navigate(`/yard-sale/${id}`));
+  const selectPin = useEffectEvent(id => onSelectSale?.(id));
+  const mapFailed = useEffectEvent(() => onUnavailable?.());
 
   useEffect(() => {
-    if (providedSales !== undefined) return undefined;
-
-    async function fetchSales() {
-      const { data, error } = await supabase
-        .from("sales")
-        .select("id, title, description, address, lat, lng, images, start_time, end_time, status")
-        .in("status", ["upcoming", "live"])
-        .not("lat", "is", null)
-        .not("lng", "is", null);
-
-      if (error) console.error("Error fetching yard sales:", error);
-      else setLoadedSales(data || []);
+    let active = true;
+    let map;
+    let resizeObserver;
+    const markers = markersRef.current;
+    function cleanUpMap() {
+      resizeObserver?.disconnect();
+      markers.forEach(({ marker }) => marker.remove());
+      markers.clear();
+      map?.remove();
+      map = null;
+      mapRef.current = null;
+    }
+    function showFallback() {
+      queueMicrotask(() => {
+        if (!active) return;
+        active = false;
+        cleanUpMap();
+        setUnavailable(true);
+        mapFailed();
+      });
     }
 
-    fetchSales();
-    window.addEventListener("yardSailorYardSalesUpdated", fetchSales);
-    return () => window.removeEventListener("yardSailorYardSalesUpdated", fetchSales);
-  }, [providedSales]);
-
-  useEffect(() => {
-    if (providedSales === undefined) requestUserLocation().then(setUserLocation);
-  }, [providedSales]);
-
-  useEffect(() => {
-    mapRef.current = new mapboxgl.Map({
-      container: mapContainer.current,
-      style: "mapbox://styles/mapbox/streets-v12",
-      center: [-122.0308, 36.9741],
-      zoom: 12,
-    });
-    mapRef.current.addControl(new mapboxgl.NavigationControl(), "top-right");
-
-    const resizeObserver = new ResizeObserver(() => {
-      mapRef.current?.resize();
-    });
-    resizeObserver.observe(mapContainer.current);
+    try {
+      map = new mapboxgl.Map({
+        container: mapContainer.current,
+        style: "mapbox://styles/mapbox/streets-v12",
+        center: [-122.0308, 36.9741],
+        zoom: 12,
+      });
+      mapRef.current = map;
+      map.addControl(new mapboxgl.NavigationControl(), "top-right");
+      map.on("error", ({ error }) => {
+        if ([401, 403].includes(error?.status) && map && !map.isStyleLoaded()) showFallback();
+      });
+      resizeObserver = new ResizeObserver(() => map?.resize());
+      resizeObserver.observe(mapContainer.current);
+    } catch {
+      showFallback();
+    }
 
     return () => {
-      resizeObserver.disconnect();
-      mapRef.current?.remove();
+      active = false;
+      cleanUpMap();
+      fittedRef.current = false;
     };
   }, []);
 
   useEffect(() => {
     if (!mapRef.current) return;
-    markersRef.current.forEach(({ marker }) => marker.remove());
-    markersRef.current.clear();
-
-    const sales = providedSales ?? loadedSales.filter(sale => ["upcoming", "live"].includes(getSaleStatus(sale, now)));
-
-    const validSales = sales.filter((sale) =>
-      hasValidCoordinates(sale.lat, sale.lng)
-    );
+    const markers = markersRef.current;
+    const validSales = sales.filter(sale => hasValidCoordinates(sale.lat, sale.lng));
+    const activeIds = new Set(validSales.map(sale => sale.id));
+    for (const [id, { marker }] of markers) {
+      if (!activeIds.has(id)) {
+        marker.remove();
+        markers.delete(id);
+      }
+    }
 
     validSales.forEach((sale, index) => {
       const latitude = Number(sale.lat);
       const longitude = Number(sale.lng);
-
-      // Imperative DOM for the Mapbox popup (rendered outside React's tree).
-      const popupContent = document.createElement("div");
-      popupContent.className = "yard-sale-popup";
-      const append = (tag, className, text) => {
-        const element = document.createElement(tag);
-        element.className = className;
-        if (text != null) element.textContent = text;
-        popupContent.appendChild(element);
-        return element;
+      const distance = sale.distance ?? (center
+        ? calculateDistanceMiles(center.latitude, center.longitude, latitude, longitude)
+        : null);
+      const details = {
+        imageUrl: sale.images?.[0],
+        status: sale.status ? saleStatusLabel(sale, now) : "",
+        title: sale.title,
+        distance: formatDistance(distance),
+        location: getPublicLocation(sale.address),
+        start: sale.start_time ? formatSaleStart(sale) : "",
+        description: sale.description?.slice(0, 140),
       };
-      if (sale.images?.[0]) {
-        const image = append("img", "yard-sale-popup__img");
-        image.src = sale.images[0];
-        image.alt = sale.title;
+      const contentKey = JSON.stringify(details);
+      const position = [longitude, latitude];
+      let entry = markers.get(sale.id);
+      if (!entry) {
+        const pin = document.createElement("button");
+        pin.type = "button";
+        pin.className = "sale-map-pin";
+        pin.addEventListener("click", () => selectPin(sale.id));
+        const marker = new mapboxgl.Marker({ element: pin, anchor: "bottom" })
+          .setLngLat(position)
+          .setPopup(new mapboxgl.Popup({ offset: 25 }))
+          .addTo(mapRef.current);
+        entry = { marker, latitude, longitude, contentKey: null };
+        markers.set(sale.id, entry);
       }
-      if (sale.status) append("span", "yard-sale-popup__status", saleStatusLabel(sale, now));
-      append("strong", "yard-sale-popup__title", sale.title);
-      if (userLocation) {
-        const distanceText = formatDistance(calculateDistanceMiles(userLocation.latitude, userLocation.longitude, latitude, longitude));
-        if (distanceText) append("span", "yard-sale-popup__meta yard-sale-popup__distance", distanceText);
+      if (entry.latitude !== latitude || entry.longitude !== longitude) {
+        entry.marker.setLngLat(position);
+        entry.latitude = latitude;
+        entry.longitude = longitude;
       }
-      append("span", "yard-sale-popup__meta", getPublicLocation(sale.address));
-      if (sale.start_time) append("span", "yard-sale-popup__meta", formatSaleStart(sale));
-      append("p", "yard-sale-popup__description", sale.description?.slice(0, 140) || "");
-      const button = append("button", "yard-sale-popup__button", "View Yard Sale");
-      button.type = "button";
-      button.addEventListener("click", () => navigate(`/yard-sale/${sale.id}`));
-
-      const pin = document.createElement("button");
-      pin.type = "button";
-      pin.className = "sale-map-pin";
-      pin.textContent = String(index + 1);
+      if (entry.contentKey !== contentKey) {
+        const popup = entry.marker.getPopup();
+        const focused = popup.isOpen() && popup.getElement().contains(document.activeElement);
+        const content = createPopupContent(details, () => openSale(sale.id));
+        popup.setDOMContent(content);
+        if (focused) content.querySelector("button").focus();
+        entry.contentKey = contentKey;
+      }
+      const pin = entry.marker.getElement();
+      const number = String(index + 1);
+      if (pin.textContent !== number) pin.textContent = number;
       pin.setAttribute("aria-label", `${index + 1}. ${sale.title}`);
-      const marker = new mapboxgl.Marker({ element: pin, anchor: "bottom" })
-        // Mapbox always expects longitude first, then latitude.
-        .setLngLat([longitude, latitude])
-        .setPopup(new mapboxgl.Popup({ offset: 25 }).setDOMContent(popupContent))
-        .addTo(mapRef.current);
-      marker.getElement().addEventListener("click", () => onSelectSale?.(sale.id));
-      markersRef.current.set(sale.id, { marker, latitude, longitude });
+      pin.classList.toggle("selected-yard-sale-marker", sale.id === selectedSaleId);
     });
     if (!fittedRef.current && validSales.length && !center) {
       fittedRef.current = true;
@@ -137,13 +178,9 @@ function SaleMap({
         mapRef.current.fitBounds(bounds, { padding: 70, maxZoom: 12, duration: 0 });
       }
     }
-  }, [loadedSales, navigate, onSelectSale, providedSales, userLocation, center, now]);
+  }, [sales, center, now, selectedSaleId]);
 
   useEffect(() => {
-    markersRef.current.forEach(({ marker }, id) => {
-      marker.getElement().classList.toggle("selected-yard-sale-marker", id === selectedSaleId);
-    });
-
     const selected = markersRef.current.get(selectedSaleId);
     if (selected && mapRef.current) {
       mapRef.current.flyTo({ center: [selected.longitude, selected.latitude], zoom: 13 });
@@ -157,6 +194,13 @@ function SaleMap({
     }
   }, [center]);
 
+  if (unavailable) {
+    return (
+      <div className={`sale-map sale-map--unavailable ${className}`.trim()}>
+        <StatusMessage compact title="Map unavailable" />
+      </div>
+    );
+  }
   return <div ref={mapContainer} className={`sale-map ${className}`.trim()} aria-label="Map of nearby yard sales" />;
 }
 
