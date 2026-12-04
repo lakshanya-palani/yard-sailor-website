@@ -13,7 +13,7 @@ function EditProduct() {
   const { id } = useParams();
   const { user, loading } = useAuth();
   if (loading) return <ListingFormLoading title="Edit item" type="item" />;
-  if (!user) return <ListingFormStatus>Please log in to edit this listing.</ListingFormStatus>;
+  if (!user) return <ListingFormStatus>Sign in to edit this item.</ListingFormStatus>;
   return <EditProductForm key={`${id}:${user.id}`} id={id} ownerId={user.id} />;
 }
 
@@ -68,7 +68,7 @@ function EditProductForm({ id, ownerId }) {
     setSaving(true);
     try {
       const { data: authData, error: authError } = await supabase.auth.getUser();
-      if (authError || authData.user?.id !== ownerId || routeIdRef.current !== id) throw new Error("Your session has changed. Please log in again.");
+      if (authError || authData.user?.id !== ownerId || routeIdRef.current !== id) throw new Error("Your session has changed. Sign in again.");
       const uploadedPhotos = await photoField.uploadPhotos(async (file) => {
         const { data: uploadAuth, error: uploadAuthError } = await supabase.auth.getUser();
         if (uploadAuthError || uploadAuth.user?.id !== ownerId || routeIdRef.current !== id) throw new Error("Your session or listing has changed. Please reopen the editor.");
@@ -100,7 +100,7 @@ function EditProductForm({ id, ownerId }) {
     } catch (error) {
       if (routeIdRef.current !== id) return;
       console.error("Unable to update product:", error);
-      setMessage(error.message || "Unable to update product. Please try again.");
+      setMessage(error.message || "Unable to update this item. Please try again.");
     } finally {
       savingRef.current = false;
       if (routeIdRef.current === id) setSaving(false);
@@ -109,10 +109,10 @@ function EditProductForm({ id, ownerId }) {
 
   if (loading) return <ListingFormLoading title="Edit item" type="item" />;
   if (loadError) {
-    return <ListingFormStatus kind="error" onRetry={reload} backTo="/my-postings" backLabel="My postings">Unable to load this item</ListingFormStatus>;
+    return <ListingFormStatus kind="error" onRetry={reload} backTo="/my-postings" backLabel="My listings">Unable to load this item</ListingFormStatus>;
   }
   if (!form || String(form.id) !== String(id)) {
-    return <ListingFormStatus backTo="/my-postings" backLabel="My postings">This item is unavailable or you do not have permission to edit it.</ListingFormStatus>;
+    return <ListingFormStatus backTo="/my-postings" backLabel="My listings">This item is unavailable or you do not have permission to edit it.</ListingFormStatus>;
   }
 
   return (

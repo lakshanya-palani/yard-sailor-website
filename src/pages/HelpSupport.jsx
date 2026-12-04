@@ -17,7 +17,7 @@ function HelpSupport() {
   return (
     <PageShell width="narrow">
       <PageHeader
-        title="Help & Support"
+        title="Help & support"
         onBack={canGoBack ? () => navigate(-1) : undefined}
         backTo={canGoBack ? undefined : user ? "/settings" : "/"}
         backLabel={canGoBack ? "Back" : user ? "Back to account" : "Back to home"}
@@ -32,7 +32,7 @@ function HelpSupport() {
           <h2 className="account-card__title">Common questions</h2>
           <details>
             <summary>How do I contact a seller?</summary>
-            <p>Open an item in the <Link to="/shop">shop</Link> and choose Message Seller.</p>
+            <p>Open an item in the <Link to="/shop">shop</Link> and choose Message seller.</p>
           </details>
           <details>
             <summary>Where can I manage my listings?</summary>

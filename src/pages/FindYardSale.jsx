@@ -15,7 +15,7 @@ import { Field } from "../components/ui/Field";
 import { SelectField } from "../components/ui/SelectField";
 import { SegmentedControl } from "../components/ui/SegmentedControl";
 import { StatusMessage } from "../components/ui/StatusMessage";
-import { TextInput } from "../components/ui/TextInput";
+import { DateField } from "../components/ui/DateField";
 import { getSaleStatus, saleOverlapsLocalWindow } from "../utils/saleTime";
 import useSaleClock from "../utils/useSaleClock";
 import { useAsync } from "../hooks/useAsync";
@@ -271,7 +271,8 @@ function FindYardSaleResults({ savedSearch, requestedLocation, initialQuery, res
   } else if (salesError) {
     results = <StatusMessage kind="error" compact title="Unable to load yard sales." onRetry={reload} />;
   } else if (!displayedSales.length) {
-    results = <StatusMessage compact title="No yard sales match these filters." />;
+    const filtered = filter !== "all" || (origin && distanceFilter !== "all");
+    results = <StatusMessage compact title={filtered ? "No yard sales match these filters. Reset them or search another area." : "No upcoming yard sales."} />;
   } else {
     results = (
       <ol className="yard-sale-result-list">
@@ -349,7 +350,7 @@ function FindYardSaleResults({ savedSearch, requestedLocation, initialQuery, res
           </Button>
           {filter === "custom" && (
             <Field label="Choose a date" className="yard-sale-custom-date">
-              <TextInput type="date" value={customDate} onChange={event => setCustomDate(event.target.value)} />
+              <DateField value={customDate} placeholder="Any day" onChange={event => setCustomDate(event.target.value)} />
             </Field>
           )}
           {!origin && <p id="yard-sale-location-hint" className="yard-sale-filter-hint">Choose a location to filter by distance.</p>}

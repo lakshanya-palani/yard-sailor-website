@@ -7,7 +7,9 @@ import "./SelectField.css";
 // is mapped to this sentinel internally and back to "" in onChange.
 const EMPTY = "__empty__";
 
-export function SelectField({ className = "", children, value, onChange, name, required, disabled, id, emptyOptionSelectable = false, ...props }) {
+// portalContainer: render the menu inside that element instead of <body>. A modal
+// <dialog> needs this, since the page outside it is inert while it is open.
+export function SelectField({ className = "", children, value, onChange, name, required, disabled, id, emptyOptionSelectable = false, portalContainer, ...props }) {
   const options = Children.toArray(children).filter(child => child.type === "option");
   const emptyOption = options.find(option => option.props.value === "");
   const placeholder = emptyOption?.props.children;
@@ -18,7 +20,7 @@ export function SelectField({ className = "", children, value, onChange, name, r
       <Select.Value placeholder={placeholder || "Select an option"} />
       <Select.Icon><ChevronDown className="ui-select-chevron" size={18} aria-hidden="true" /></Select.Icon>
     </Select.Trigger>
-    <Select.Portal><Select.Content className="ui-select-menu" position="popper" side="bottom" sideOffset={6} align="start" collisionPadding={12}>
+    <Select.Portal container={portalContainer}><Select.Content className="ui-select-menu" position="popper" side="bottom" sideOffset={6} align="start" collisionPadding={12}>
       <Select.Viewport className="ui-select-options">
         {listed.map(option => {
           const optionValue = option.props.value === "" ? EMPTY : String(option.props.value ?? option.props.children);

@@ -143,7 +143,7 @@ try {
   pendingRead.resolve({ data: [item('A')], error: null }); await settle();
   check(content().includes('Cart item B') && !content().includes('Cart item A'), 'late cart response cannot appear under the next account');
   delayRead = false; pendingAction = null; switchAccount('A'); await wait(() => content().includes('Cart item A'));
-  click('Message Seller'); await wait(() => pendingAction);
+  click('Message seller'); await wait(() => pendingAction);
   switchAccount('B'); await wait(() => content().includes('Cart item B'));
   pendingAction.resolve({ data: 'conversation-A', error: null }); await settle();
   check(pathname === '/checkout' && !content().includes('Cart item A'), 'late message action cannot navigate the next account');

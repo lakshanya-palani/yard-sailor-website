@@ -11,7 +11,7 @@ export function AccountLayout({ title, subtitle, actions, backTo, backLabel, wid
       <PageHeader title={title} subtitle={subtitle} actions={actions} backTo={backTo} backLabel={backLabel} />
       <nav className="ui-account-nav" aria-label="Account">
         <ul className="ui-account-nav__list">
-          {visibleAccountLinks().map(({ to, label, icon: Icon }) => (
+          {visibleAccountLinks().map(({ to, label }) => (
             <li key={to}>
               <NavLink
                 to={to}
@@ -19,7 +19,6 @@ export function AccountLayout({ title, subtitle, actions, backTo, backLabel, wid
                 end
                 className="ui-account-nav__link"
               >
-                {Icon && <Icon size={16} aria-hidden="true" />}
                 <span>{label}</span>
               </NavLink>
             </li>

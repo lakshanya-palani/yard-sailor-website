@@ -7,7 +7,7 @@ export async function readSavedIds(client,userId) {
   }
 }
 export async function writeSaved(client,userId,productId,save) {
-  if(!userId)throw new Error('Please log in to save items.');
+  if(!userId)throw new Error('Sign in to save items.');
   const result=save ? await client.from('saved_products').insert({user_id:userId,product_id:productId}) : await client.from('saved_products').delete().eq('user_id',userId).eq('product_id',productId);
   if(result.error && !(save && result.error.code==='23505'))throw new Error('Unable to update this saved item. It may no longer be available. Please retry.');
 }

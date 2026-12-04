@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "check:deployment": "node -- scripts/check-deployment.mjs",
-    "stripe:local": "node scripts/stripe-local.mjs"
+    "stripe:local": "node scripts/stripe-local.mjs",
+    "stripe:hosted": "node scripts/stripe-hosted.mjs"
   },
   "dependencies": {
     "@photostructure/tz-lookup": "^11.8.0",
@@ -20,6 +21,7 @@
     "lucide-react": "^1.63.0",
     "mapbox-gl": "^3.27.0",
     "react": "^19.2.7",
+    "react-day-picker": "^9.14.0",
     "react-dom": "^19.2.7",
     "react-router-dom": "^7.18.1",
     "three": "^0.185.1"

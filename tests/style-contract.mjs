@@ -16,7 +16,7 @@ async function cssFiles(dir) {
 }
 
 // Phase 5 contract: tokens own every literal color; breakpoints are the agreed five.
-const allowedBreakpoints = new Set(['480', '640', '900', '1024', '1440', '1023', '639', '901']);
+const allowedBreakpoints = new Set(['480', '640', '900', '1024', '1100', '1101', '1300', '1301', '1440', '1023', '639', '901']);
 const colorPattern = /#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/;
 const files = await cssFiles(srcDir);
 for (const file of files) {

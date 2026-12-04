@@ -278,7 +278,7 @@ function MessagesForUser({ userId }) {
   }
   const inboxOnly = !activeId && !loading && conversations.length === 0;
   const waitingForHistory = selected && historyLoading && history.length === 0;
-  return <AccountLayout title="Direct Messages" className="commerce-account">
+  return <AccountLayout title="Messages" className="commerce-account">
     {error && conversations.length > 0 && <FormAlert onRetry={loadList}>{error}</FormAlert>}
     {(loading || waitingForHistory) && (
       <p className="sr-only" role="status">{activeId ? 'Loading conversation…' : 'Loading conversations…'}</p>
@@ -301,7 +301,7 @@ function MessagesForUser({ userId }) {
             kind={error ? 'error' : 'empty'} onRetry={loadList} />
         ) : <>
           <header className="dm-header"><Avatar size={38} alt="" src={selected.other_avatar} name={selected.other_name} /><h2>{selected.other_name}</h2></header>
-          {selected.product_id ? <Link className="dm-product" to={`/products/${selected.product_id}`}>{selected.product_image && <img src={selected.product_image} alt="" />}<span>{selected.product_title || 'View listing'} ↗</span></Link> : <p className="commerce-muted">This listing has been removed. Your conversation is still available.</p>}
+          {selected.product_id ? <Link className="dm-product" to={`/products/${selected.product_id}`}>{selected.product_image && <img src={selected.product_image} alt="" />}<span>{selected.product_title || 'View listing'}</span></Link> : <p className="commerce-muted">This listing has been removed. Your conversation is still available.</p>}
           <div className="dm-history" ref={viewport} onScroll={handleHistoryScroll} role="log" aria-live="polite" aria-relevant="additions" aria-label="Message history" aria-busy={historyLoading || olderLoading} tabIndex={0}>
             {hasOlder && <Button ref={earlierButton} variant="secondary" aria-disabled={olderLoading || undefined} onClick={loadEarlier}>{olderLoading ? 'Loading earlier messages…' : 'Load earlier messages'}</Button>}
             {olderError && <FormAlert>{olderError}</FormAlert>}

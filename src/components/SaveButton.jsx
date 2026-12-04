@@ -11,9 +11,10 @@ export default function SaveButton({productId,title,detail=false}) {
   if(error)return;
   try{await toggle(productId);}catch(e){setFeedback(e.message);}
  }
+ // unslop-anything-ignore clickable-div -- the wrapper only stops card-link propagation; the control is the <button> inside.
  return <div className={detail?'save-control save-detail':'save-control save-overlay'} onClick={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()}>
   <button type="button" className="save-heart" aria-label={`${saved?'Remove saved item':'Save item'}: ${title}`} aria-pressed={saved} disabled={loading||!!error} onClick={click}>
-   <Heart size={23} strokeWidth={2} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" />{detail&&<span>{saved?'Saved Item':'Save Item'}</span>}
+   <Heart size={23} strokeWidth={2} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" />{detail&&<span>{saved?'Saved':'Save'}</span>}
   </button>{(feedback||error)&&<div className="save-error"><p role="alert">{feedback||error}</p>{error&&<button type="button" disabled={loading} onClick={async e=>{e.preventDefault();e.stopPropagation();setFeedback('');await refresh();}}>Retry saved items</button>}</div>}
  </div>;
 }

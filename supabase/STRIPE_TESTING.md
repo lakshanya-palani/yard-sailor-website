@@ -87,6 +87,31 @@ Press Ctrl+C to stop the frontend and webhook listener. Run
 
 ## Hosted sandbox setup
 
+### Quick path: `npm run stripe:hosted`
+
+Once this is done for a project, anyone can run `npm run dev` with
+`VITE_ENABLE_PAYMENTS=true` in `.env` and test checkout works, with no local stack.
+It needs a Supabase login that can manage the project (`npx supabase@3.2.0 login`).
+
+1. Report what the project already has (read-only, changes nothing):
+   ```sh
+   npm run stripe:hosted -- check
+   ```
+2. In Stripe (test mode), add the webhook destination the report prints, then fill
+   a copy of `supabase/stripe.env.example` **outside this repository** and run
+   `chmod 600` on it. `APP_SITE_URL=http://localhost:5173` for local development.
+3. Show the plan, then apply it:
+   ```sh
+   npm run stripe:hosted -- apply --secrets /absolute/path/stripe.env
+   npm run stripe:hosted -- apply --secrets /absolute/path/stripe.env --yes
+   ```
+   This applies only the missing checkout migrations, in order, sets the four
+   secrets, deploys the three functions and prints the report again. It defaults
+   to the project in `.env`; pass `--ref <project ref>` for another.
+
+`APP_SITE_URL` is one origin, so checkout answers either `localhost:5173` or one
+deployed site, not both. The steps below are the same setup done by hand.
+
 ### 1. Review and apply migrations
 
 Inspect your Supabase test project's migration history/schema first. Apply missing
@@ -98,6 +123,7 @@ migrations in order, once only:
 4. `202609080004_saved_products.sql`
 5. `20261105022739_profile_privacy_repair.sql`
 6. `20261105022740_checkout_recovery_protocol.sql`
+7. `20261201000000_pickup_only_checkout.sql` (checkout refuses pickup-only items)
 
 Before the checkout recovery migration and compatible handler deployment, disable
 and drain both buyer endpoints as described in Recovery protocol rollout below.

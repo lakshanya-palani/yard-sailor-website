@@ -53,7 +53,7 @@ export async function completeCallback(client,href,storage) {
   const code=url.searchParams.get('code');
   if(!code)throw new Error('This sign-in link is incomplete. Please start sign-in again.');
   const {data,error}=await client.auth.exchangeCodeForSession(code);
-  if(error||!data?.session)throw new Error('This sign-in link expired or was opened in a different browser. Please retry sign-in here. If you confirmed your email, you can now log in with your password.');
+  if(error||!data?.session)throw new Error('This sign-in link expired or was opened in a different browser. Please retry sign-in here. If you confirmed your email, you can now sign in with your password.');
   const {data:verified,error:verifyError}=await client.auth.getUser();
   if(verifyError||!verified?.user)throw new Error('Unable to verify your sign-in. Please try again.');
   return {userId:verified.user.id,redirect:readReturn(storage)};

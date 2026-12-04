@@ -73,8 +73,8 @@ function MyPostingsForUser() {
                   busy={cancellingId === product.id}
                   confirm={{
                     title: "Cancel this posting?",
-                    body: "Are you sure you want to cancel this posting? It will be removed from Yard Sailor.",
-                    confirmLabel: "Cancel Posting",
+                    body: "It will be removed from Yard Sailor.",
+                    confirmLabel: "Cancel posting",
                   }}
                 />
               }

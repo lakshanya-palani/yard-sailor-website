@@ -1,5 +1,4 @@
 .yard-sale-detail-heading { display: grid; gap: 8px; }
-.yard-sale-detail-eyebrow { margin: 0; color: var(--color-lime-ink); font-size: 13px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; }
 .yard-sale-detail-heading h1 { margin: 0; font-size: clamp(30px, 4vw, 42px); line-height: 1.05; overflow-wrap: anywhere; }
 .yard-sale-detail-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .yard-sale-detail-distance { color: var(--color-accent-strong); font-size: 17px; font-weight: 800; }

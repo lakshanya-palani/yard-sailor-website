@@ -25,7 +25,7 @@ export function verifySession(session,order) {
 export function verifyIntent(intent,order) {
   if (!intent || intent.livemode!==false || !intent.id?.startsWith('pi_') || intent.status!=='succeeded' || intent.amount!==Number(order.amount_total) || intent.amount_received!==Number(order.amount_total) || intent.currency!==order.currency || intent.metadata?.order_id!==order.id || intent.metadata?.buyer_id!==order.buyer_id) throw new Error('Payment verification failed.');
 }
-const businessErrors=new Set(['An item is unavailable or belongs to you.','An item is reserved or already purchased in test mode.','An item is no longer in your cart.','An item has an invalid USD price.','Checkout total is too large.','Finish or cancel your pending checkout in Orders first.','Please wait before starting another checkout.']);
+const businessErrors=new Set(['An item is unavailable or belongs to you.','An item is pickup only. Message the seller to arrange it.','An item is reserved or already purchased in test mode.','An item is no longer in your cart.','An item has an invalid USD price.','Checkout total is too large.','Finish or cancel your pending checkout in Orders first.','Please wait before starting another checkout.']);
 export function createPaymentHandlers({admin,stripe,siteUrl,webhookSecret,cryptoProvider,enabled}) {
   async function rpc(name,args) { const {data,error}=await admin.rpc(name,args);if(error){if(businessErrors.has(error.message))throw new CheckoutError(error.message,409);if(args.p_order && ['Checkout association mismatch.','Payment validation failed.','Payment identifier mismatch.','Payment after confirmed expiration requires review.','Event association mismatch.'].includes(error.message))review({id:args.p_order});throw new Error('Database operation failed.');}return data; }
   async function loadOrder(id) {
@@ -38,14 +38,14 @@ export function createPaymentHandlers({admin,stripe,siteUrl,webhookSecret,crypto
     const {data,error}=await admin.auth.getUser(token);if(error||!data?.user)throw new CheckoutError('Please sign in again.',401);return data.user.id;
   }
   async function createParams(order) {
-    const {data:items,error}=await admin.from('checkout_order_items').select('product_id,title,unit_amount,quantity').eq('order_id',order.id).order('product_id');
+    const {data:items,error}=await admin.from('checkout_order_items').select('product_id,title,image_url,unit_amount,quantity').eq('order_id',order.id).order('product_id');
     if(error||!items?.length||items.some(i=>i.quantity!==1)||items.reduce((sum,i)=>sum+Number(i.unit_amount),0)!==Number(order.amount_total))throw new Error('Invalid order snapshot.');
     return {mode:'payment',payment_method_types:['card'],
       client_reference_id:order.id,metadata:{app:'yard_sailor_test',order_id:order.id,buyer_id:order.buyer_id},
       payment_intent_data:{metadata:{app:'yard_sailor_test',order_id:order.id,buyer_id:order.buyer_id}},
-      line_items:items.map(item=>({quantity:1,price_data:{currency:order.currency,unit_amount:Number(item.unit_amount),product_data:{name:item.title.slice(0,120)}}})),
+      line_items:items.map(item=>({quantity:1,price_data:{currency:order.currency,unit_amount:Number(item.unit_amount),product_data:{name:item.title.slice(0,120),...(/^https:\/\/\S+$/.test(item.image_url||'')&&item.image_url.length<=2048?{images:[item.image_url]}:{})}}})),
       success_url:`${siteUrl}/orders?order=${order.id}&checkout=success`,cancel_url:`${siteUrl}/orders?order=${order.id}&checkout=cancelled`,
-      custom_text:{submit:{message:'TEST MODE ONLY. No real purchase, delivery, or seller payout.'}}};
+      custom_text:{submit:{message:'Test mode only. No real purchase, delivery, or seller payout.'}}};
   }
   function review(order) {
     throw new CheckoutError('This checkout needs review. Inventory remains held. Contact support with the order ID so the test payment can be verified.',409,{code:'checkout_review_required',orderId:order.id});

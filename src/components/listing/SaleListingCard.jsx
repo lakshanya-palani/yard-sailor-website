@@ -25,7 +25,7 @@ export function SaleListingCard({ sale, now, variant = "grid", distance = sale?.
       image={sale.images?.[0]}
       imageAlt=""
       imageRatio={imageRatio || (variant === "compact" ? "16/10" : "1/1")}
-      fallbackLabel="Yard Sale"
+      fallbackLabel="Yard sale"
       title={sale.title}
       badge={badge}
       meta={[

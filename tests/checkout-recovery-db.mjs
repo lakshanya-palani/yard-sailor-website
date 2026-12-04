@@ -17,7 +17,7 @@ create role anon;create role authenticated;create role service_role bypassrls;
 create schema auth;create table auth.users(id uuid primary key,email text);
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 grant usage on schema auth,public to authenticated,anon,service_role;
-create table products(id uuid primary key,user_id uuid references auth.users(id),title text,price numeric,image_urls text[],description text default 'Description',brand text,condition text);
+create table products(id uuid primary key,user_id uuid references auth.users(id),title text,price numeric,image_urls text[],description text default 'Description',brand text,condition text,pickup boolean not null default false,shipping boolean not null default false);
 create table profiles(id uuid primary key references auth.users(id),username text,avatar_url text,email text,updated_at timestamptz);
 create table sales(id uuid primary key,host_id uuid,title text,description text,address text,start_time timestamptz,end_time timestamptz,lat numeric,lng numeric,images text[]);
 create schema storage;create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);create table storage.objects(id uuid,bucket_id text,name text);
@@ -26,7 +26,7 @@ grant all on products,profiles,sales to authenticated;create policy old_products
 insert into auth.users(id) values('${seller}'),('${buyer}'),('${other}'),('${seller2}');
 insert into products(id,user_id,title,price,image_urls) values('${product}','${seller}','Chair',25.50,array['/chair.jpg']),('${product2}','${seller2}','Table',30,array['/table.jpg']);
 `);
-for(const name of ['202609070001_product_cart_messages.sql','202609070002_security_hardening.sql','202609070003_stripe_test_checkout.sql','20261105022740_checkout_recovery_protocol.sql'])await db.exec(await readFile(new URL(`../supabase/migrations/${name}`,import.meta.url),'utf8'));
+for(const name of ['202609070001_product_cart_messages.sql','202609070002_security_hardening.sql','202609070003_stripe_test_checkout.sql','20261105022740_checkout_recovery_protocol.sql','20261201000000_pickup_only_checkout.sql'])await db.exec(await readFile(new URL(`../supabase/migrations/${name}`,import.meta.url),'utf8'));
 
 for(const userRole of ['anon','authenticated','service_role']) {
  await role(userRole,buyer);
@@ -80,5 +80,16 @@ await prep(webhookOrder,buyer,'create',{mode:'payment'});
 assert.equal(await apply(webhookOrder,'paid','cs_test_webhook',null,'pi_webhook',3000),'paid');
 await scalar('select bind_test_checkout($1,$2)',[webhookOrder,'cs_test_webhook']);
 await equal('select state from checkout_orders where id=$1',[webhookOrder],'paid','webhook first remains paid after bind');
+// Pickup-only items are refused before anything is reserved; pickup with shipping still reserves.
+const pickupOnly='20000000-0000-4000-8000-000000000005',pickupAndShip='20000000-0000-4000-8000-000000000006';
+await db.exec('reset role');
+await db.query(`insert into products(id,user_id,title,price,image_urls,pickup,shipping) values($1,$3,'Lamp',12,array['/lamp.jpg'],true,false),($2,$3,'Rug',15,array['/rug.jpg'],true,true)`,[pickupOnly,pickupAndShip,seller]);
+await role('service_role');
+await assert.rejects(v2(buyer,pickupOnly),/An item is pickup only\. Message the seller to arrange it\./);
+await equal('select count(*)::int from checkout_inventory where product_id=$1',[pickupOnly],0,'pickup-only item is refused and not reserved');
+await assert.rejects(scalar('select reserve_test_checkout_v2($1,$2,$3,$4)',[buyer,[pickupAndShip,pickupOnly],crypto.randomUUID(),'cart']),/pickup only/);
+await equal('select count(*)::int from checkout_inventory where product_id=$1',[pickupAndShip],0,'a cart with any pickup-only item reserves nothing');
+await v2(buyer,pickupAndShip);
+await equal('select count(*)::int from checkout_inventory where product_id=$1',[pickupAndShip],1,'pickup with shipping still reserves');
 console.log('Recovery SQL checks passed; ordered interleavings, not parallel transactions.');
 } finally {await db.close();}

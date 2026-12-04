@@ -25,7 +25,7 @@ function EditYardSale() {
   const { id } = useParams();
   const { user, loading } = useAuth();
   if (loading) return <ListingFormLoading title="Edit yard sale" type="yard-sale" />;
-  if (!user) return <ListingFormStatus>Please log in to edit this listing.</ListingFormStatus>;
+  if (!user) return <ListingFormStatus>Sign in to edit this yard sale.</ListingFormStatus>;
   return <EditYardSaleForm key={`${id}:${user.id}`} id={id} ownerId={user.id} />;
 }
 
@@ -78,7 +78,7 @@ function EditYardSaleForm({ id, ownerId }) {
     setSaving(true);
     try {
       const { data: authData, error: authError } = await supabase.auth.getUser();
-      if (authError || authData.user?.id !== ownerId || routeIdRef.current !== id) throw new Error("Your session has changed. Please log in again.");
+      if (authError || authData.user?.id !== ownerId || routeIdRef.current !== id) throw new Error("Your session has changed. Sign in again.");
       const address = form.address.trim();
       const payload = { ...edits };
       if (edits.title !== undefined) payload.title = edits.title.trim();

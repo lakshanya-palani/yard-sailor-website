@@ -81,10 +81,10 @@ function Register() {
     } else {
       setFeedback("");
       setSuccess(
-        "Account created! Check your email to confirm your account, then log in."
+        "Account created. Check your email to confirm it, then sign in."
       );
 
-      navigate(`/login?redirect=${encodeURIComponent(redirect)}`, { state: { notice: "Check your email to confirm your account, then log in." } });
+      navigate(`/login?redirect=${encodeURIComponent(redirect)}`, { state: { notice: "Check your email to confirm your account, then sign in." } });
     }
     } catch { setFeedback("Unable to create your account. Please try again."); }
     finally { setLoading(false); }
@@ -92,15 +92,14 @@ function Register() {
 
   return (
     <AuthCard
-      title="Create Account"
-      subtitle="Join Yard Sailor and start discovering neighborhood treasures."
+      title="Create account"
       footer={(
         <div className="auth-footer">
           <p>
             Already have an account?{" "}
-            <Link to={`/login?redirect=${encodeURIComponent(redirect)}`}>Log in</Link>
+            <Link to={`/login?redirect=${encodeURIComponent(redirect)}`}>Sign in</Link>
           </p>
-          <a href="/privacy" className="auth-footer__legal">Privacy Policy</a>
+          <a href="/privacy" className="auth-footer__legal">Privacy policy</a>
         </div>
       )}
     >
@@ -162,7 +161,7 @@ function Register() {
           loading={loading}
           disabled={socialBusy}
         >
-          {loading ? "Creating account..." : "Sign Up"}
+          {loading ? "Creating account…" : "Create account"}
         </Button>
       </form>
 

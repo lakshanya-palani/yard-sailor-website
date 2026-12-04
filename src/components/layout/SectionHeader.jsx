@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
 import './SectionHeader.css';
 
 /** Section title with optional count pill, "See all" link and extra actions. */
@@ -20,7 +19,6 @@ export function SectionHeader({ title, subtitle, as: Heading = 'h2', linkTo, lin
           {linkTo != null && (
             <Link className="ui-section-header__link" to={linkTo}>
               <span>{linkLabel}</span>
-              <ArrowRight size={18} aria-hidden="true" />
             </Link>
           )}
         </div>

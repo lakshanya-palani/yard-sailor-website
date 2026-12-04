@@ -1,7 +1,7 @@
 import { fetchProfilesByIds } from "../lib/profiles";
 import { formatPrice } from "../lib/format";
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { ArrowRight, MapPin, Store } from 'lucide-react';
+import { MapPin, Store } from 'lucide-react';
 import { CardGrid } from '../components/layout/CardGrid';
 import { SectionHeader } from '../components/layout/SectionHeader';
 import { ListingSkeleton, ListingSkeletonGroup } from '../components/listing/ListingSkeleton';
@@ -52,8 +52,6 @@ function LazySailingHero() {
   );
 }
 
-const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 async function loadFeaturedItems() {
   const { data, error, count } = await supabase
     .from('products')
@@ -77,26 +75,8 @@ async function loadFeaturedYardSales() {
   return data ?? [];
 }
 
-function useCountUp(target) {
-  const [value, setValue] = useState(0);
-  useEffect(() => {
-    if (target == null || prefersReducedMotion()) return;
-    let frame;
-    const start = performance.now();
-    const tick = now => {
-      const t = Math.min((now - start) / 900, 1);
-      setValue(Math.round(target * (1 - (1 - t) ** 3)));
-      if (t < 1) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [target]);
-  return prefersReducedMotion() ? target : value;
-}
-
 function Stat({ value, label }) {
-  const shown = useCountUp(value);
-  return <div className="about-stat"><strong>{value == null ? '—' : shown.toLocaleString()}</strong><span>{label}</span></div>;
+  return <div className="about-stat"><strong>{value == null ? '—' : value.toLocaleString()}</strong><span>{label}</span></div>;
 }
 
 // A static, filled-in copy of the real sell form, built from the same markup and styles.
@@ -107,7 +87,7 @@ function SellFormPreview({ product }) {
       <div className="section-heading"><h2>Photos</h2><span>{photos.length}/8</span></div>
       <div className="image-grid">
         {photos.map((url, index) => <div className="image-preview" key={url}><img src={url} alt=""/>{index === 0 && <span className="cover-label">Cover</span>}</div>)}
-        <div className="image-upload-box"><span className="upload-plus">+</span><span>Add Photo</span></div>
+        <div className="image-upload-box"><span className="upload-plus">+</span><span>Add photo</span></div>
       </div>
     </div>
     <div className="sale-details-grid form-section">
@@ -119,29 +99,27 @@ function SellFormPreview({ product }) {
     <div className="form-section">
       <h2>How can buyers get it?</h2>
       <div className="delivery-options">
-        <div className={`delivery-option ${product.pickup !== false ? 'selected' : ''}`}><div><strong>Local Pickup</strong><span>Buyer picks it up from you</span></div><div className="delivery-check">{product.pickup !== false && '✓'}</div></div>
+        <div className={`delivery-option ${product.pickup !== false ? 'selected' : ''}`}><div><strong>Local pickup</strong><span>Buyer picks it up from you</span></div><div className="delivery-check">{product.pickup !== false && '✓'}</div></div>
         <div className={`delivery-option ${product.shipping ? 'selected' : ''}`}><div><strong>Shipping</strong><span>Ship the item to the buyer</span></div><div className="delivery-check">{product.shipping && '✓'}</div></div>
       </div>
     </div>
   </div>;
 }
 
-function FeatureRow({ title, copy, link, action, path, children }) {
-  return <section className="about-feature-row about-width" data-reveal aria-label={title}>
+function FeatureRow({ title, copy, link, action, children }) {
+  return <section className="about-feature-row about-width" aria-label={title}>
     <div className="about-feature-copy">
       <h3>{title}</h3>
       <p>{copy}</p>
-      <Button variant="secondary" to={link} iconAfter={<ArrowRight size={18} />}>{action}</Button>
+      <Button variant="secondary" to={link}>{action}</Button>
     </div>
     <figure className="about-visual">
-      <div className="about-visual-bar" aria-hidden="true"><span/><span/><span/><code>{path}</code></div>
       <div className="about-visual-body">{children}</div>
     </figure>
   </section>;
 }
 
 export default function About() {
-  const page = useRef(null);
   const items = useAsync(loadFeaturedItems);
   const yardSales = useAsync(loadFeaturedYardSales);
   const { products = [], sellers = {}, count: productCount = null } = items.data ?? {};
@@ -155,21 +133,7 @@ export default function About() {
   const heroSale = featuredSales.find(sale => sale.images?.[0]) || featuredSales[0];
   const heroProduct = products.find(product => product.image_urls?.[0]) || products[0];
 
-  useEffect(() => {
-    if (!('IntersectionObserver' in window) || prefersReducedMotion()) return;
-    const element = page.current;
-    element.classList.add('has-reveals');
-    const observer = new IntersectionObserver(entries => entries.forEach(entry => {
-      if (entry.isIntersecting) { entry.target.classList.add('is-visible'); observer.unobserve(entry.target); }
-    }), { threshold: .15 });
-    element.querySelectorAll('[data-reveal]').forEach(section => observer.observe(section));
-    return () => {
-      observer.disconnect();
-      element.classList.remove('has-reveals');
-    };
-  }, []);
-
-  return <main id="main-content" tabIndex={-1} className="about-page" ref={page}>
+  return <main id="main-content" tabIndex={-1} className="about-page">
     <header className="about-hero">
       <div className="about-hero-inner about-width">
         <div className="about-hero-copy">
@@ -220,9 +184,9 @@ export default function About() {
       <div aria-hidden="true"><SellFormPreview product={heroProduct || (loadingItems ? {} : { title: 'What are you selling?', price: 0 })}/></div>
     </FeatureRow>
 
-    <section className="about-cta about-width" data-reveal aria-labelledby="about-cta-title">
+    <section className="about-cta about-width" aria-labelledby="about-cta-title">
       <LazySailingHero />
-      <div className="about-cta-copy"><h2 id="about-cta-title">Set sail this weekend.</h2><p>Your next favorite thing is probably a few streets away.</p><div className="about-hero-actions"><Button variant="secondary" className="about-button-cream" to="/find-yard-sale" iconAfter={<ArrowRight size={18} />}>Find a yard sale</Button><Button variant="ghost" className="about-button-ghost" to="/shop">Shop items</Button></div></div>
+      <div className="about-cta-copy"><h2 id="about-cta-title">Set sail this weekend.</h2><div className="about-hero-actions"><Button variant="secondary" className="about-button-cream" to="/find-yard-sale">Find a yard sale</Button><Button variant="ghost" className="about-button-ghost" to="/shop">Shop items</Button></div></div>
     </section>
   </main>;
 }

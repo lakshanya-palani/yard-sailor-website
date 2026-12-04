@@ -49,7 +49,7 @@ function PostYardSaleForm({ ownerId }) {
       const { data: authData, error: authError } = await supabase.auth.getUser();
       if (!activeRef.current) return;
       if (authError || authData.user?.id !== ownerId) {
-        setMessage("Your session has expired. Please log in again.");
+        setMessage("Your session expired. Sign in again.");
         navigate("/login?redirect=/post-yard-sale", { replace: true });
         return;
       }
@@ -71,7 +71,7 @@ function PostYardSaleForm({ ownerId }) {
       try {
         imageUrls = await photoField.uploadPhotos(async (file) => {
           const { data: uploadAuth, error: uploadAuthError } = await supabase.auth.getUser();
-          if (!activeRef.current || uploadAuthError || uploadAuth.user?.id !== ownerId) throw new Error("Your session has changed. Please log in again.");
+          if (!activeRef.current || uploadAuthError || uploadAuth.user?.id !== ownerId) throw new Error("Your session has changed. Sign in again.");
           return uploadImage(file, "yard-sales", ownerId);
         });
       } catch (error) {
@@ -82,7 +82,7 @@ function PostYardSaleForm({ ownerId }) {
       if (!activeRef.current) return;
       const { data: currentAuth, error: currentAuthError } = await supabase.auth.getUser();
       if (!activeRef.current) return;
-      if (currentAuthError || currentAuth.user?.id !== authData.user.id) throw new Error("Your session has changed. Please log in again.");
+      if (currentAuthError || currentAuth.user?.id !== authData.user.id) throw new Error("Your session has changed. Sign in again.");
 
       const { data, error } = await supabase
         .from("sales")

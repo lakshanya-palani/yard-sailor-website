@@ -7,12 +7,27 @@ import { Price } from '../components/ui/Price';
 import { Skeleton } from '../components/ui/Skeleton';
 import { StatusMessage } from '../components/ui/StatusMessage';
 import { useCart } from '../context/CartContext';
-import { commerceError, rpc, startConversation } from '../lib/commerce';
+import { commerceError, isPickupOnly, rpc, startConversation } from '../lib/commerce';
+import { supabase } from '../lib/supabase';
 import { PAYMENTS_ENABLED } from '../lib/features';
 import { checkoutDestination, PaymentError, startCheckout } from '../lib/payments';
 import './Commerce.css';
 
 const cartLayout = `cart-layout${PAYMENTS_ENABLED ? ' cart-layout--checkout' : ''}`;
+
+// Pickup-only items stay in the cart but are left out of checkout. If the lookup
+// fails, nothing is left out.
+async function pickupOnlyIds(ids) {
+  if (!PAYMENTS_ENABLED || !ids.length) return new Set();
+  try {
+    const { data, error } = await supabase.from('products').select('id, pickup, shipping').in('id', ids);
+    if (error) throw error;
+    return new Set(data.filter(isPickupOnly).map(row => row.id));
+  } catch (error) {
+    console.error('Unable to check delivery options:', error);
+    return new Set();
+  }
+}
 
 function CartLoading({ checkout, productId }) {
   return (
@@ -73,8 +88,9 @@ function CartForUser({ checkout, productId }) {
     const current = ++version.current;
     setLoadError('');
     try {
-      const rows = await rpc('review_product_checkout', { p_product_id: productId || null });
-      if (current === version.current) setItems(rows ?? []);
+      const rows = await rpc('review_product_checkout', { p_product_id: productId || null }) ?? [];
+      const pickupOnly = await pickupOnlyIds(rows.map(row => row.product_id));
+      if (current === version.current) setItems(rows.map(row => ({ ...row, pickup_only: pickupOnly.has(row.product_id) })));
     } catch (error) {
       if (current === version.current) setLoadError(commerceError(error));
     }
@@ -93,7 +109,7 @@ function CartForUser({ checkout, productId }) {
     };
   }, [load]);
 
-  const available = items?.filter(item => item.available) ?? [];
+  const available = items?.filter(item => item.available && !item.pickup_only) ?? [];
   const selected = PAYMENTS_ENABLED ? available.filter(item => selection === null || selection.includes(item.product_id)) : [];
 
   async function act(action, product) {
@@ -177,7 +193,8 @@ function CartForUser({ checkout, productId }) {
                       {item.available && <Price value={item.price} />}
                       {!item.available && item.title && <p className="commerce-muted">Listing unavailable</p>}
                       {item.seller_name && <p className="commerce-muted">Listed by {item.seller_name}</p>}
-                      {PAYMENTS_ENABLED && item.available && !productId && (
+                      {item.available && item.pickup_only && <p className="commerce-muted">Pickup only. Message the seller to arrange it.</p>}
+                      {PAYMENTS_ENABLED && item.available && !item.pickup_only && !productId && (
                         <label className="cart-select">
                           <input type="checkbox" checked={selected.includes(item)} onChange={() => toggle(product)} disabled={Boolean(busy)} />
                           Include <span className="sr-only">{title} </span>in checkout
@@ -187,7 +204,7 @@ function CartForUser({ checkout, productId }) {
                     <div className="cart-item__actions">
                       {item.available && (
                         <Button variant="secondary" disabled={Boolean(busy)} loading={opening} onClick={() => act('message', product)}>
-                          {opening ? 'Opening messages…' : 'Message Seller'}
+                          {opening ? 'Opening messages…' : 'Message seller'}
                         </Button>
                       )}
                       {!checkout && (

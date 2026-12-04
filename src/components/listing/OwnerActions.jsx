@@ -11,9 +11,9 @@ import "./OwnerActions.css";
  */
 export function OwnerActions({
   editTo,
-  editLabel = "Edit Posting",
+  editLabel = "Edit posting",
   onCancel,
-  cancelLabel = "Cancel Posting",
+  cancelLabel = "Cancel posting",
   busy = false,
   busyLabel = "Cancelling...",
   confirm,

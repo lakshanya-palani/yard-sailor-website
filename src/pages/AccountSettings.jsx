@@ -25,7 +25,7 @@ async function loadAccount(ownerId) {
 export default function AccountSettings() {
   const { user, loading, error } = useAuth();
   return (
-    <AccountLayout title="Account Settings" subtitle="Manage your sign-in methods and account security.">
+    <AccountLayout title="Account settings">
       {user ? (
         <SettingsForUser
           key={user.id}
@@ -135,7 +135,7 @@ function SettingsForUser({ ownerId, hasPasswordPlaceholder }) {
 
   return (
     <FormCard className="account-settings">
-      <FormSection title="Connected sign-in methods" description="Manage a Google or Facebook password with that provider. Linking and unlinking providers is not available here.">
+      <FormSection title="Connected sign-in methods" description="Manage a Google or Facebook password with that provider.">
         <ul className="account-provider-list">
           {providers.length
             ? providers.map(provider => <li key={provider}>{PROVIDER_LABELS[provider] || provider}</li>)
@@ -164,24 +164,24 @@ function SettingsForUser({ ownerId, hasPasswordPlaceholder }) {
               </>
             )}
             {feedback?.section === 'password' && <FormAlert tone={feedback.tone}>{feedback.message}</FormAlert>}
-            <Button type="submit" disabled={saving} loading={working === 'password'}>{working === 'password' ? 'Changing password…' : 'Change Password'}</Button>
+            <Button type="submit" disabled={saving} loading={working === 'password'}>{working === 'password' ? 'Changing password…' : 'Change password'}</Button>
           </form>
         </FormSection>
       )}
 
       <FormSection title="Sessions" description="Keep this device signed in while signing out other sessions.">
         <div className="account-settings__actions">
-          <Button variant="secondary" disabled={saving} loading={working === 'others'} onClick={() => signOut('others')}>Sign Out Other Sessions</Button>
-          <Button variant="danger" disabled={saving} loading={working === 'global'} onClick={() => signOut('global')}>Sign Out Everywhere</Button>
+          <Button variant="secondary" disabled={saving} loading={working === 'others'} onClick={() => signOut('others')}>Sign out other sessions</Button>
+          <Button variant="danger" disabled={saving} loading={working === 'global'} onClick={() => signOut('global')}>Sign out everywhere</Button>
         </div>
         {feedback?.section === 'sessions' && <FormAlert tone={feedback.tone}>{feedback.message}</FormAlert>}
       </FormSection>
 
       <FormSection title="Account and privacy help" description="To request account deletion, email our support team. This opens your email app; it does not automatically delete your account. We may need to verify your identity.">
         <div className="account-settings__actions">
-          <Button variant="secondary" href="mailto:app.yardsailor@gmail.com?subject=Yard%20Sailor%20account%20deletion%20request">Request Account Deletion</Button>
+          <Button variant="secondary" href="mailto:app.yardsailor@gmail.com?subject=Yard%20Sailor%20account%20deletion%20request">Request account deletion</Button>
         </div>
-        <p className="account-settings__links"><Link to="/privacy">Read the Privacy Policy</Link> · <Link to="/profile">Edit public profile</Link></p>
+        <p className="account-settings__links"><Link to="/privacy">Read the privacy policy</Link> · <Link to="/profile">Edit public profile</Link></p>
       </FormSection>
     </FormCard>
   );

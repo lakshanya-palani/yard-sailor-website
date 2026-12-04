@@ -2,6 +2,7 @@ import { FormGrid, FormSection } from "../layout/FormLayout";
 import { Field } from "../ui/Field";
 import { TextArea } from "../ui/TextArea";
 import { TextInput } from "../ui/TextInput";
+import { DateTimeField } from "../ui/DateField";
 import { ListingPhotoField } from "./ListingPhotoField";
 
 /**
@@ -47,10 +48,10 @@ export function YardSaleFormFields({ values, onChange, photoField, requirePhoto 
         </Field>
         <FormGrid>
           <Field label="Start" required>
-            <TextInput id="yard-sale-start" name="startTime" type="datetime-local" value={values.startTime || ""} onChange={text("startTime")} />
+            <DateTimeField id="yard-sale-start" name="startTime" timeLabel="Start time" value={values.startTime || ""} onChange={text("startTime")} />
           </Field>
           <Field label="End" required>
-            <TextInput id="yard-sale-end" name="endTime" type="datetime-local" value={values.endTime || ""} onChange={text("endTime")} />
+            <DateTimeField id="yard-sale-end" name="endTime" timeLabel="End time" value={values.endTime || ""} onChange={text("endTime")} />
           </Field>
         </FormGrid>
       </FormSection>

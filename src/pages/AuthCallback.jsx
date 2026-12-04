@@ -27,7 +27,7 @@ export default function AuthCallback() {
   const redirect=readReturn(authReturnStorage);
   return <AuthCard
     title="Finishing sign-in"
-    footer={error ? <Link to={`/login?redirect=${encodeURIComponent(redirect)}`}>Return to login</Link> : null}
+    footer={error ? <Link to={`/login?redirect=${encodeURIComponent(redirect)}`}>Return to sign in</Link> : null}
   >
     {error
       ? <FormAlert

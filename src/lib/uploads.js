@@ -38,7 +38,7 @@ async function optimizeImage(file) {
 }
 
 export async function uploadImage(file, kind, expectedOwnerId) {
-  const sessionChanged = 'Your session has changed. Please log in again before uploading.';
+  const sessionChanged = 'Your session has changed. Sign in again before uploading.';
   if (!expectedOwnerId) throw new Error(sessionChanged);
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
       file.size > 5 * 1024 * 1024 || !file.size) {

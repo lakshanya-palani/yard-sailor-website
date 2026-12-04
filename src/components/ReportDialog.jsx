@@ -7,8 +7,8 @@ import { supabase } from "../lib/supabase";
 import { Button } from "./ui/Button";
 import { Field } from "./ui/Field";
 import { FormAlert } from "./ui/FormAlert";
+import { SelectField } from "./ui/SelectField";
 import { TextArea } from "./ui/TextArea";
-import "./ui/SelectField.css";
 import "./ReportDialog.css";
 
 export default function ReportDialog({ subjectId, ownerId, ...props }) {
@@ -24,6 +24,8 @@ function ReportForm({ title, table, subject, reasons, ownerId, userId, authLoadi
   const { pathname, search, hash } = useLocation();
   const toast = useToast();
   const dialogRef = useRef(null);
+  // The reason menu renders inside the open dialog, so it needs the element itself.
+  const [dialogElement, setDialogElement] = useState(null);
   const firstControl = useRef(null);
   const active = useRef(false);
   const busy = useRef(false);
@@ -50,7 +52,12 @@ function ReportForm({ title, table, subject, reasons, ownerId, userId, authLoadi
 
   async function submitReport(event) {
     event.preventDefault();
-    if (busy.current || sent || !userId || !reasons.some(option => option.value === reason)) return;
+    if (busy.current || sent || !userId) return;
+    if (!reasons.some(option => option.value === reason)) {
+      setError("Choose a reason for the report.");
+      firstControl.current?.focus();
+      return;
+    }
 
     busy.current = true;
     setSubmitting(true);
@@ -99,17 +106,17 @@ function ReportForm({ title, table, subject, reasons, ownerId, userId, authLoadi
         aria-disabled={sent || undefined} disabled={authLoading} onClick={openDialog}>
         {sent ? `${title} (sent)` : title}
       </Button>
-      <dialog ref={dialogRef} className="report-dialog" aria-labelledby={titleId}
+      <dialog ref={element => { dialogRef.current = element; setDialogElement(element); }} className="report-dialog" aria-labelledby={titleId}
         onCancel={event => { if (busy.current) event.preventDefault(); }}>
         {userId ? (
-          <form className="report-dialog__panel" onSubmit={submitReport}>
+          <form className="report-dialog__panel" onSubmit={submitReport} noValidate>
             <h2 id={titleId}>{title}</h2>
             <Field label="Reason" required>
-              <select ref={firstControl} className="ui-select" value={reason} disabled={submitting}
-                onChange={event => setReason(event.target.value)}>
-                <option value="" disabled>Select a reason</option>
+              <SelectField ref={firstControl} value={reason} required disabled={submitting} portalContainer={dialogElement}
+                onChange={event => { setReason(event.target.value); setError(""); }}>
+                <option value="">Select a reason</option>
                 {reasons.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </select>
+              </SelectField>
             </Field>
             <Field label="Details (optional)" count={details.length} max={1000}>
               <TextArea value={details} onChange={event => setDetails(event.target.value)}

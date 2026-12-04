@@ -46,7 +46,7 @@ function Products({ onProductsLoaded, previewLimit = 10 }) {
 
   async function cancelSale(product) {
     if (!currentUserId || product.user_id !== currentUserId) {
-      toast.show("Only the seller can cancel this sale.", { tone: "error" });
+      toast.show("Only the seller can cancel this posting.", { tone: "error" });
       return;
     }
 
@@ -75,18 +75,18 @@ function Products({ onProductsLoaded, previewLimit = 10 }) {
       />
 
       {loading && !data ? (
-        <ListingSkeletonGroup className="ui-card-grid products-grid" count={previewLimit} label="Loading products…" />
+        <ListingSkeletonGroup className="ui-card-grid products-grid" count={previewLimit} label="Loading items…" />
       ) : error ? (
         <StatusMessage
           className="products-status"
           kind="error"
-          title="Unable to load products."
+          title="Unable to load items."
           onRetry={reload}
         />
       ) : products.length === 0 ? (
         <StatusMessage
           className="products-status"
-          title="No products yet"
+          title="No items yet"
           action={<Button to="/post-sale">Post an item</Button>}
         >
           <p>Be the first to list a secondhand find.</p>
@@ -102,7 +102,7 @@ function Products({ onProductsLoaded, previewLimit = 10 }) {
               actions={product.user_id === currentUserId ? (
                 <OwnerActions
                   size="sm"
-                  cancelLabel="Cancel Sale"
+                  cancelLabel="Cancel posting"
                   busyLabel="Cancelling..."
                   busy={cancellingId === product.id}
                   onCancel={() => cancelSale(product)}

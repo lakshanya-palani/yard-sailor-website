@@ -41,8 +41,8 @@ try {
   resolveCartRead();
   await wait(() => page.querySelector('.cart-item h2')?.textContent === 'Fixture item');
   check(!PAYMENTS_ENABLED && !page.textContent.includes('checkout') && !page.querySelector('a[href="/orders"]'), 'default cart hides payment and order actions');
-  check(page.textContent.includes('$12.00') && page.textContent.includes('Message Seller'), 'cart shows item total and seller messaging');
-  [...page.querySelectorAll('button')].find(button => button.textContent === 'Message Seller').click();
+  check(page.textContent.includes('$12.00') && page.textContent.includes('Message seller'), 'cart shows item total and seller messaging');
+  [...page.querySelectorAll('button')].find(button => button.textContent === 'Message seller').click();
   await wait(() => messages === 1 && route === '/messages?conversation=fixture-conversation');
   check(true, 'message seller opens the synthetic conversation');
   [...page.querySelectorAll('button')].find(button => button.textContent === 'Remove').click();

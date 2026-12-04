@@ -31,7 +31,7 @@ function Login({ requestedPath }) {
   const [searchParams] = useSearchParams();
   const destination = returnPath(requestedPath || searchParams.get("redirect"));
   const path = destination.split(/[?#]/)[0];
-  const heading = path === "/post-sale" ? "Sign in to post an item" : path === "/post-yard-sale" ? "Sign in to post a yard sale" : path === "/cart" || path === "/checkout" ? "Sign in to view your cart" : path === "/messages" ? "Sign in to view messages" : path === "/saved" || destination.includes("save=1") ? "Sign in to save items" : path === "/orders" ? "Sign in to view your orders" : path === "/profile" || path === "/profile/setup" ? "Sign in to view your profile" : path === "/my-postings" ? "Sign in to manage your items" : path === "/my-yard-sales" ? "Sign in to manage your yard sales" : path === "/settings" ? "Sign in to view your settings" : "Welcome";
+  const heading = path === "/post-sale" ? "Sign in to post an item" : path === "/post-yard-sale" ? "Sign in to post a yard sale" : path === "/cart" || path === "/checkout" ? "Sign in to view your cart" : path === "/messages" ? "Sign in to view messages" : path === "/saved" || destination.includes("save=1") ? "Sign in to save items" : path === "/orders" ? "Sign in to view your orders" : path === "/profile" || path === "/profile/setup" ? "Sign in to view your profile" : path === "/my-postings" ? "Sign in to manage your items" : path === "/my-yard-sales" ? "Sign in to manage your yard sales" : path === "/settings" ? "Sign in to view your settings" : "Sign in";
 
   useLayoutEffect(() => {
     mounted.current = true;
@@ -97,13 +97,13 @@ function Login({ requestedPath }) {
 
       if (!mounted.current) return;
       if (error || !data?.user) {
-        setFeedback("Unable to log in. Check your email and password and try again.");
+        setFeedback("Unable to sign in. Check your email and password and try again.");
         return;
       }
       setPassword("");
       await finishSignIn({ id: data.user.id, destination });
     } catch {
-      if (mounted.current) setFeedback("Unable to log in. Please try again.");
+      if (mounted.current) setFeedback("Unable to sign in. Please try again.");
     } finally {
       busy.current = false;
       if (mounted.current) setLoading(false);
@@ -130,10 +130,10 @@ function Login({ requestedPath }) {
           <p>
             Don&apos;t have an account?{" "}
             <Link to={`/register?redirect=${encodeURIComponent(destination)}`}>
-              Sign up
+              Create an account
             </Link>
           </p>
-          <a href="/privacy" className="auth-footer__legal">Privacy Policy</a>
+          <a href="/privacy" className="auth-footer__legal">Privacy policy</a>
         </div>
       )}
     >
@@ -176,7 +176,7 @@ function Login({ requestedPath }) {
           loading={loading}
           disabled={socialBusy}
         >
-          {loading ? "Logging in..." : "Log in"}
+          {loading ? "Signing in…" : "Sign in"}
         </Button>
       </form>
 

@@ -13,7 +13,7 @@ const EMPTY_ITEM = { title: "", price: "", brand: "", category: "", condition: "
 function PostSale() {
   const { user, loading } = useAuth();
   if (loading) return <ListingFormLoading title="Post an item" type="item" />;
-  if (!user) return <ListingFormStatus>Please log in to post a listing.</ListingFormStatus>;
+  if (!user) return <ListingFormStatus>Sign in to post an item.</ListingFormStatus>;
   return <PostSaleForm key={user.id} ownerId={user.id} />;
 }
 
@@ -56,7 +56,7 @@ function PostSaleForm({ ownerId }) {
       if (!activeRef.current) return;
       if (userError || user?.id !== ownerId) {
         console.error("Unable to verify sale owner:", userError);
-        setMessage("Your session has expired. Please log in again.");
+        setMessage("Your session expired. Sign in again.");
         navigate("/login?redirect=/post-sale", { replace: true });
         return;
       }
@@ -65,7 +65,7 @@ function PostSaleForm({ ownerId }) {
       try {
         imageUrls = await photoField.uploadPhotos(async (file) => {
           const { data: uploadAuth, error: uploadAuthError } = await supabase.auth.getUser();
-          if (!activeRef.current || uploadAuthError || uploadAuth.user?.id !== ownerId) throw new Error("Your session has changed. Please log in again.");
+          if (!activeRef.current || uploadAuthError || uploadAuth.user?.id !== ownerId) throw new Error("Your session has changed. Sign in again.");
           return uploadImage(file, "products", ownerId);
         });
       } catch (error) {
@@ -76,7 +76,7 @@ function PostSaleForm({ ownerId }) {
       if (!activeRef.current) return;
       const { data: currentAuth, error: currentAuthError } = await supabase.auth.getUser();
       if (!activeRef.current) return;
-      if (currentAuthError || currentAuth.user?.id !== user.id) throw new Error("Your session has changed. Please log in again.");
+      if (currentAuthError || currentAuth.user?.id !== user.id) throw new Error("Your session has changed. Sign in again.");
 
       const { data: insertedProduct, error: insertError } = await supabase
         .from("products")

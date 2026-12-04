@@ -3,7 +3,7 @@ import { PageHeader } from '../components/layout/PageHeader';
 import './Privacy.css';
 export default function Accessibility() {
   return <PageShell width="narrow">
-    <PageHeader title="Accessibility Statement" subtitle="Last reviewed: September 7, 2026" />
+    <PageHeader title="Accessibility statement" subtitle="Last reviewed: September 7, 2026" />
     <article className="prose-page">
     <section><h2>Our commitment</h2><p>Yard Sailor aims to make discovering local treasures accessible to everyone. We are working toward the Web Content Accessibility Guidelines (WCAG) 2.2 Level AA. This is a goal, not a claim of full compliance or certification; a complete independent audit has not been performed.</p></section>
     <section><h2>Using Yard Sailor</h2><p>You can use keyboard navigation, visible focus indicators, a skip-to-content link, labelled form controls, and text feedback. The site adapts to smaller screens. Reduced-motion preferences simplify animations.</p><p>The About page’s illustrative neighborhood offers buttons to rotate, zoom, reset the view, and select each demo sale without dragging. Activate the map to use mouse or touch controls; choose Done exploring or press Escape to resume normal scrolling. Sale details are also available as text when 3D rendering is unavailable.</p></section>

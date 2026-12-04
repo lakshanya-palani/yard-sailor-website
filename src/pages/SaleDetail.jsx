@@ -59,7 +59,6 @@ function SaleDetailForListing({ id }) {
         {location.state?.confirmation === "Your yard sale was posted." && <FormAlert tone="success">Your yard sale was posted.</FormAlert>}
 
         <header className="yard-sale-detail-heading">
-          <p className="yard-sale-detail-eyebrow">Yard sale</p>
           <h1>{sale.title}</h1>
           <div className="yard-sale-detail-facts">
             <SaleStatusBadge sale={sale} />

@@ -10,7 +10,7 @@ import { Link, useNavigate, useParams, useSearchParams, useLocation } from "reac
 import { supabase } from "../lib/supabase";
 import { useCart } from "../context/CartContext";
 import { useSaved } from "../context/SavedContext";
-import { commerceError, productLogin, startConversation } from "../lib/commerce";
+import { commerceError, isPickupOnly, productLogin, rpc, startConversation } from "../lib/commerce";
 import { PAYMENTS_ENABLED } from "../lib/features";
 import { Button } from "../components/ui/Button";
 import { Price } from "../components/ui/Price";
@@ -27,6 +27,24 @@ import { useToast } from "../hooks/useToast";
 import { categoryLabel } from "../lib/listingOptions";
 import { formatDateTime } from "../lib/format";
 import "./ProductDetail.css";
+
+// Sold and in-checkout items stay listed, so a signed-in buyer needs to know
+// before choosing Buy now. A failed check leaves the actions on; the server
+// still refuses unavailable items.
+async function checkoutAvailability(productId) {
+  try {
+    const [rows, orders] = await Promise.all([
+      rpc('review_product_checkout', { p_product_id: productId }),
+      rpc('list_my_checkout_orders'),
+    ]);
+    const mine = state => (orders || []).find(order => order.is_buyer && state.includes(order.state)
+      && order.items?.some(item => item.product_id === productId))?.id || null;
+    return { available: rows?.[0]?.available !== false, boughtOrderId: mine(['paid']), pendingOrderId: mine(['creating', 'open']) };
+  } catch (error) {
+    console.error('Unable to check item availability:', error);
+    return null;
+  }
+}
 
 function ProductDetail() {
   const { id } = useParams();
@@ -55,10 +73,13 @@ function ProductDetailForListing({ id, currentUserId }) {
     if (error?.code === "22P02") return null;
     if (error) throw error;
     if (!product) return null;
-    const profiles = await fetchProfilesByIds([product.user_id]);
-    return { product, seller: profiles[product.user_id] || null };
+    const [profiles, purchase] = await Promise.all([
+      fetchProfilesByIds([product.user_id]),
+      PAYMENTS_ENABLED && currentUserId && product.user_id !== currentUserId ? checkoutAvailability(id) : null,
+    ]);
+    return { product, seller: profiles[product.user_id] || null, purchase };
   }, [id]);
-  const { product = null, seller = null } = listing || {};
+  const { product = null, seller = null, purchase = null } = listing || {};
 
   async function purchaseAction(kind) {
     if (action || (kind === "buy" && !PAYMENTS_ENABLED)) return;
@@ -108,10 +129,10 @@ function ProductDetailForListing({ id, currentUserId }) {
   }
 
   if (loading) {
-    return <PageShell className="product-detail-page"><DetailLayoutSkeleton label="Loading product…" /></PageShell>;
+    return <PageShell className="product-detail-page"><DetailLayoutSkeleton label="Loading item…" /></PageShell>;
   }
 
-  if (loadError) return <PageShell><StatusMessage kind="error" titleAs="h1" title="Unable to load product" onRetry={reload} /></PageShell>;
+  if (loadError) return <PageShell><StatusMessage kind="error" titleAs="h1" title="Unable to load item" onRetry={reload} /></PageShell>;
 
   if (!product) {
     return (
@@ -119,16 +140,18 @@ function ProductDetailForListing({ id, currentUserId }) {
         <StatusMessage
           kind="empty"
           titleAs="h1"
-          title="Product not found"
+          title="Item not found"
           action={<Button variant="secondary" to="/shop">Browse the shop</Button>}
         >
-          <p>This posting may no longer be available.</p>
+          <p>This listing may have been removed.</p>
         </StatusMessage>
       </PageShell>
     );
   }
 
   const isOwner = Boolean(currentUserId && product.user_id === currentUserId);
+  const pickupOnly = isPickupOnly(product);
+  const canBuy = purchase?.available !== false && !pickupOnly;
   const finishingSave = currentUserId && saveParams.get("save") === "1" && !loadingSaved && !savedIds.has(product.id);
   const images = product.image_urls || [];
 
@@ -171,18 +194,26 @@ function ProductDetailForListing({ id, currentUserId }) {
             confirm={{
               title: "Cancel this posting?",
               body: "This removes the listing from Yard Sailor.",
-              confirmLabel: "Cancel Posting",
+              confirmLabel: "Cancel posting",
             }}
           />
         ) : (
           <div className="product-detail-actions">
-            {PAYMENTS_ENABLED && <>
+            {purchase?.boughtOrderId ? (
+              <FormAlert tone="success">You bought this item. <Link to={`/orders?order=${encodeURIComponent(purchase.boughtOrderId)}`}>View your order</Link></FormAlert>
+            ) : purchase?.pendingOrderId ? (
+              <FormAlert tone="info">Your checkout for this item is still open. <Link to={`/orders?order=${encodeURIComponent(purchase.pendingOrderId)}`}>Resume or cancel it</Link></FormAlert>
+            ) : purchase?.available === false ? (
+              <FormAlert tone="info">This item has been bought or is in another buyer's checkout.</FormAlert>
+            ) : pickupOnly ? (
+              <p className="product-detail-note">Pickup only. Message the seller to arrange it.</p>
+            ) : PAYMENTS_ENABLED && <>
               <p className="product-detail-note">Checkout is in test mode. No real purchase or seller payout.</p>
-              <Button block disabled={!!action} loading={action === 'buy'} onClick={() => purchaseAction('buy')}>{action === 'buy' ? 'Opening…' : 'Buy Now'}</Button>
+              <Button block disabled={!!action} loading={action === 'buy'} onClick={() => purchaseAction('buy')}>{action === 'buy' ? 'Opening…' : 'Buy now'}</Button>
             </>}
             <div className="product-detail-actions__row">
-              <Button variant={PAYMENTS_ENABLED ? "secondary" : "primary"} disabled={!!action} loading={action === 'cart'} onClick={() => purchaseAction('cart')}>{action === 'cart' ? 'Adding…' : 'Add to Cart'}</Button>
-              <Button variant="secondary" disabled={!!action} loading={action === 'message'} onClick={() => purchaseAction('message')}>{action === 'message' ? 'Opening…' : 'Message Seller'}</Button>
+              {canBuy && <Button variant={PAYMENTS_ENABLED ? "secondary" : "primary"} disabled={!!action} loading={action === 'cart'} onClick={() => purchaseAction('cart')}>{action === 'cart' ? 'Adding…' : 'Add to cart'}</Button>}
+              <Button variant={pickupOnly ? "primary" : "secondary"} disabled={!!action} loading={action === 'message'} onClick={() => purchaseAction('message')}>{action === 'message' ? 'Opening…' : 'Message seller'}</Button>
             </div>
             {feedback && <FormAlert tone="success">{feedback} <Link to="/cart">View cart</Link></FormAlert>}
             {actionError && <FormAlert tone="error">{actionError}</FormAlert>}

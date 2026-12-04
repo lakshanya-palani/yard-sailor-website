@@ -139,7 +139,7 @@ try {
   await wait(() => document.querySelector('#test-root h1')?.textContent === 'products fast'
     && document.querySelector('#test-root').textContent.includes('Fixture seller'));
   check(true, 'product detail maps the batched public seller profile');
-  const messageButton = [...document.querySelectorAll('#test-root button')].find(button => button.textContent === 'Message Seller');
+  const messageButton = [...document.querySelectorAll('#test-root button')].find(button => button.textContent === 'Message seller');
   messageButton.click(); await wait(() => delayedMessage);
   document.querySelector('#test-root a').click(); await wait(() => document.querySelector('#test-root').textContent.includes('not found'));
   delayedMessage({ data: 'departed-conversation', error: null }); await settle();

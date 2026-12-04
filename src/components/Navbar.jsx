@@ -144,7 +144,7 @@ function Navbar() {
   const ownProfile = profile?.id === user?.id ? profile : null;
   const metadata = user?.user_metadata;
   const displayName = [ownProfile?.username, metadata?.full_name, metadata?.name]
-    .find(value => typeof value === "string" && value.trim())?.trim() || "My Profile";
+    .find(value => typeof value === "string" && value.trim())?.trim() || "My profile";
   const candidateAvatar = ownProfile?.avatar_url || metadata?.avatar_url || metadata?.picture;
   const avatar = typeof candidateAvatar === "string" && /^https:\/\//.test(candidateAvatar) ? candidateAvatar : null;
 
@@ -179,7 +179,7 @@ function Navbar() {
 
         <nav ref={navRef} id="main-navigation" className={`navbar-center${navOpen ? " is-open" : ""}`} aria-label="Main navigation">
           <NavLink to="/shop" onClick={closeMobileNav}>Shop</NavLink>
-          <NavLink to="/find-yard-sale" onClick={closeMobileNav}>Yard Sales</NavLink>
+          <NavLink to="/find-yard-sale" onClick={closeMobileNav}>Yard sales</NavLink>
           {user && <><NavLink to="/saved" onClick={closeMobileNav}>Saved</NavLink><NavLink to="/messages" onClick={closeMobileNav}>Messages</NavLink></>}
           <div className="desktop-nav-menus">
             <DropdownMenu

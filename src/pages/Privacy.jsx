@@ -3,7 +3,7 @@ import { PageHeader } from '../components/layout/PageHeader';
 import './Privacy.css';
 export default function Privacy() {
   return <PageShell width="narrow">
-    <PageHeader title="Privacy Policy" subtitle="Last reviewed: September 7, 2026" />
+    <PageHeader title="Privacy policy" subtitle="Last reviewed: September 7, 2026" />
     <article className="prose-page">
     <section><h2>Accounts and profiles</h2><p>Yard Sailor uses Supabase for account authentication, database storage, and uploaded images. Registration collects a name, email address, and password. Your username and avatar identify you on listings and in conversations. Your account email is not intended as public profile information. Do not include private contact details in your public username or images.</p></section>
     <section><h2>Listings and images</h2><p>Product titles, descriptions, prices, images, and seller display information are shown to visitors. Yard-sale listings also include event times, addresses, and map coordinates. Publish only information and photographs you intend to share publicly. Public image links may be accessible outside Yard Sailor and copied by others.</p><p>New uploads use an image-processing service designed to validate and re-encode supported images and remove embedded metadata. Older images may still contain metadata; do not rely on this processing to conceal information visible in a photograph.</p></section>

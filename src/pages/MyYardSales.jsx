@@ -73,7 +73,7 @@ function MyYardSalesForUser() {
               variant="row"
               to={`/yard-sale/${sale.id}`}
               image={sale.images?.[0]}
-              fallbackLabel="Yard Sale"
+              fallbackLabel="Yard sale"
               title={sale.title}
               headingLevel={2}
               badge={<SaleStatusBadge sale={sale} />}
@@ -85,14 +85,14 @@ function MyYardSalesForUser() {
                 <OwnerActions
                   size="sm"
                   editTo={`/yard-sales/${sale.id}/edit`}
-                  editLabel="Edit Yard Sale"
+                  editLabel="Edit yard sale"
                   onCancel={sale.status !== "cancelled" ? () => cancelYardSale(sale) : undefined}
-                  cancelLabel="Cancel Yard Sale"
+                  cancelLabel="Cancel yard sale"
                   busy={cancellingId === sale.id}
                   confirm={{
                     title: "Cancel this yard sale?",
-                    body: "Are you sure you want to cancel this yard sale? It will be marked as cancelled.",
-                    confirmLabel: "Cancel Yard Sale",
+                    body: "It will be marked as cancelled.",
+                    confirmLabel: "Cancel yard sale",
                   }}
                 />
               }

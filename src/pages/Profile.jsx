@@ -20,7 +20,7 @@ import { StatusMessage } from '../components/ui/StatusMessage';
 import './Profile.css';
 
 const EMPTY = { username: '', avatar_url: '' };
-const TITLE = { setup: 'Set Up Your Profile', edit: 'Edit Profile' };
+const TITLE = { setup: 'Set up your profile', edit: 'Edit profile' };
 const SUBTITLE = 'Your username and photo appear with your listings and conversations.';
 
 export default function Profile({ setup = false }) {
@@ -74,7 +74,7 @@ function ProfileEditor({ ownerId, setup }) {
       try {
         const { data: auth, error: authError } = await supabase.auth.getUser();
         if (!active || !mounted.current) return;
-        if (authError || auth?.user?.id !== ownerId) throw new Error('Please log in again to edit your profile.');
+        if (authError || auth?.user?.id !== ownerId) throw new Error('Sign in again to edit your profile.');
         const { data, error: profileError } = await supabase.from('profiles').select('username, avatar_url').eq('id', ownerId).maybeSingle();
         if (profileError) throw new Error('Your profile could not be loaded. Please retry.');
         if (!active || !mounted.current) return;
@@ -195,19 +195,19 @@ function ProfileEditor({ ownerId, setup }) {
       title={loadError}
       onRetry={() => setRetry(v => v + 1)}
       retryLabel="Retry"
-      action={<Link to="/login?redirect=%2Fprofile">Return to login</Link>}
+      action={<Link to="/login?redirect=%2Fprofile">Return to sign in</Link>}
     />
   ) : (
     <>
-      <FormSection title="Public profile preview" description="Only your username and photo are shown here. Your account email stays private." stacked>
+      <FormSection title="Public profile preview" stacked>
         <div className="profile-identity">
           <Avatar src={avatarSrc || null} name={draft.username || 'Y'} alt="Profile photo preview" size={80} />
           <strong className="profile-identity__name">{draft.username.trim() || 'Your username'}</strong>
         </div>
         <div className="profile-photo-actions">
           <input ref={input} hidden type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose profile photo" onChange={choosePhoto} disabled={locked} />
-          <Button variant="secondary" size="sm" disabled={locked} loading={checkingPhoto} onClick={() => input.current?.click()}>{checkingPhoto ? 'Checking photo…' : 'Choose Photo'}</Button>
-          <Button variant="secondary" size="sm" disabled={locked || !avatarSrc} onClick={removePhoto}>Remove Photo</Button>
+          <Button variant="secondary" size="sm" disabled={locked} loading={checkingPhoto} onClick={() => input.current?.click()}>{checkingPhoto ? 'Checking photo…' : 'Choose photo'}</Button>
+          <Button variant="secondary" size="sm" disabled={locked || !avatarSrc} onClick={removePhoto}>Remove photo</Button>
         </div>
         {photoError && <FormAlert>{photoError}</FormAlert>}
         <p className="profile-help">JPEG, PNG, or WebP up to 5 MB. Photos upload when you save.</p>
@@ -224,8 +224,8 @@ function ProfileEditor({ ownerId, setup }) {
           {error && <FormAlert tone="error">{error}</FormAlert>}
           <p role="status" className="profile-help">{status || (dirty ? 'You have unsaved changes.' : 'No unsaved changes.')}</p>
           <FormActions>
-            <Button variant="secondary" disabled={locked || !dirty} onClick={revert}>Revert Changes</Button>
-            <Button type="submit" disabled={locked || (!setup && !dirty)}>{saving ? 'Saving…' : setup ? 'Complete Profile' : 'Save Changes'}</Button>
+            <Button variant="secondary" disabled={locked || !dirty} onClick={revert}>Revert changes</Button>
+            <Button type="submit" disabled={locked || (!setup && !dirty)}>{saving ? 'Saving…' : setup ? 'Complete profile' : 'Save changes'}</Button>
           </FormActions>
         </form>
       </FormSection>
